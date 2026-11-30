@@ -56,7 +56,9 @@ in
     (nx "nxrun" [ ])
     (nx "nxport" [ ])
     (nx "nxaudio" [ alsa-utils ])
+    (nx "nxwineaudiofix" [ coreutils gnused ])
     (nx "nxclean" [ ])
+    (nx "nxcache" [ ])
     (nx "nxdisplay" [ nwg-displays util-linux jq ])
     # temporary: slow boot debugging
     (nx "nxdebug" [ procps diffutils less ])

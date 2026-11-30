@@ -4,10 +4,11 @@
 let
   placementRules = {
     "1" = [ { app_id = "firefox"; } { app_id = "brave-browser"; } { class = "Brave-browser"; } { app_id = "librewolf"; } { app_id = "LibreWolf"; } ];
-    "2" = [ { app_id = "spotifast"; } { app_id = "spotify"; } { class = "Spotify"; } { app_id = "signal"; } { app_id = "vesktop"; } ];
+    "2" = [ { app_id = "spotifast"; } { app_id = "spotify"; } { class = "Spotify"; } { app_id = "signal"; } { app_id = "vesktop"; } { app_id = "dev.vencord.Vesktop"; } ];
     "3" = [ { app_id = "mpv"; } ];
     "4" = [ { app_id = "kitty"; } { app_id = "foot"; } ];
-    "5" = [ { app_id = "yazi"; } { app_id = "thunar"; } ];
+    # Thunar's main window only, so its dialogs stay where you are
+    "5" = [ { app_id = "yazi"; } { app_id = "thunar"; title = ".* - Thunar"; } ];
     "6" = [ { app_id = "org.qbittorrent.qBittorrent"; } ];
     # NixOS's virt-manager reports its wrapper's name
     "7" = [ { app_id = "virt-manager"; } { app_id = ".virt-manager-wrapped"; } ];

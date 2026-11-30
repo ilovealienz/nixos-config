@@ -24,7 +24,7 @@ let
       (k [ "Super" "R" ] "App launcher" "fuzzel")
       (k [ "Super" "Shift" "R" ] "Run a command" "wmenu-run")
       (k [ "Super" ";" ] "Emoji picker" "Enter types it, Shift+Enter copies it")
-      (k [ "Super" "A" ] "Audio menu" "outputs, mics, mute, hide, rename")
+      (k [ "Super" "Shift" "A" ] "Audio menu" "outputs, mics, mute, hide, rename")
       (k [ "Super" "Shift" "P" ] "Power menu" "profile, battery limit; or click the battery")
       (k [ "Super" "/" ] "This list" "")
     ]; }
@@ -92,7 +92,7 @@ let
       (k [ "Super" "Shift" "C" ] "Reload sway" "")
     ]; }
     { name = "msqu"; note = "timer, stopwatch, alarm, repeat, drink, countdown, clock, notes"; items = [
-      (k [ "Super" "Shift" "A" ] "msqu: quick utils" "start one, or pick from recents")
+      (k [ "Super" "A" ] "msqu: quick utils" "start one, or pick from recents")
       (k [ "c xmas 25/12" ] "Countdown to a date" "in the menu; 25/12 19:30 for a time")
       (k [ "tz tokyo" ] "Add a world clock" "in the menu")
       (k [ "n shopping" ] "Open or start a note" "in the menu; a text file in Documents/notes, edited in nano")
@@ -112,7 +112,7 @@ let
       (k [ "Enter" ] "Go to the window" "on a header: go to that workspace")
       (k [ "Shift" "Enter" ] "Actions" "bring here, float, scratchpad, close, force kill")
     ]; }
-    { name = "Audio menu"; note = "inside Super+A"; items = [
+    { name = "Audio menu"; note = "inside Super+Shift+A"; items = [
       (k [ "Enter" ] "Make it the default" "audio moves with it; on the current mic: mute")
       (k [ "Shift" "Enter" ] "Device options" "hide, rename, reset name")
     ]; }
@@ -137,6 +137,7 @@ let
       (k [ "nxpush" ] "Check, commit and push" "nxpush \"message\" (default: update); never commits hardware-configuration.nix")
       (k [ "nxcheck" ] "Check every host still builds" "evaluates pc, laptop, x1carbon without building")
       (k [ "nxclean" ] "Clean old generations, keep 3" "")
+      (k [ "nxcache" ] "Upload pc's own builds to the cache" "nxpush does it on pc; the other hosts download them")
       (k [ "nxdisplay" ] "Arrange displays" "nwg-displays, this session only; keep a layout in monitors/*.nix")
       (k [ "nxdebug slow|fast|diff" ] "Save boot state, then compare" "temporary: run on a slow boot, then a normal one")
       (k [ "nxedit" ] "Browse and edit the config" "type to filter · Enter edit · ^R rebuild · ^A stage · ^D diff · Tab tree/list")

@@ -1,4 +1,4 @@
-# msqu (my sway quick utils), Super+Shift+A: timer, stopwatch, alarm,
+# msqu (my sway quick utils), Super+A: timer, stopwatch, alarm,
 # repeat, drink reminder, countdown to a date and world clock, with bar
 # blocks, and notes (text files in Documents/notes, edited in nano).
 # Source: ../pkgs/msqu/
@@ -162,7 +162,9 @@ in
     Install.WantedBy = [ "sway-session.target" ];
   };
 
-  wayland.windowManager.sway.config.keybindings."Mod4+Shift+a" = "exec ${lib.getExe msqu}";
+  wayland.windowManager.sway.config.keybindings."Mod4+a" = "exec ${lib.getExe msqu}";
+  # for audio-menu.nix (audio-ui)
+  my.msquUi = msquUi;
 
   # custom/msqu-all: the one block, when the menu has the bar set to that
   # (the others then show only if pinned). Every block: click opens msqu,

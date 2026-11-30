@@ -12,7 +12,7 @@ USER_NAME="pc"
 LOG="/var/log/nixos-bootstrap.log"
 # installed from Flathub on a new machine, also named in the main menu
 # (more later: flatpak install flathub <id>)
-FLATPAKS=(org.vinegarhq.Sober com.usebottles.bottles io.github.kolunmi.Bazaar com.spotify.Client)
+FLATPAKS=(org.vinegarhq.Sober com.usebottles.bottles io.github.kolunmi.Bazaar com.spotify.Client dev.vencord.Vesktop)
 
 # flakes are off on a fresh install
 export NIX_CONFIG="experimental-features = nix-command flakes"

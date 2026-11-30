@@ -1,4 +1,4 @@
-//! msqu-ui: the Super+Shift+A menu. Asks, then runs the msqu-TOOL commands.
+//! msqu-ui: the Super+A menu. Asks, then runs the msqu-TOOL commands.
 //!
 //! Usage: msqu-ui --config FILE [--frame] [TOOL]
 //!   FILE: "color NAME HEX", "preset LABEL|EVERY|WINDOW" and

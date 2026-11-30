@@ -22,6 +22,11 @@ in
       readOnly = true;
       description = "fuzzel config for the pickers: monospace, Shift+Enter is custom-1";
     };
+    msquUi = lib.mkOption {
+      type = lib.types.package;
+      readOnly = true;
+      description = "msqu's programs (set in msqu.nix), audio-ui among them";
+    };
     wmenuColours = lib.mkOption {
       type = lib.types.str;
       readOnly = true;

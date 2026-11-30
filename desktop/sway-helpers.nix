@@ -13,7 +13,7 @@
 let
   # group -> app_ids or XWayland classes (any case)
   groups = {
-    chat = [ "vesktop" "signal" "ferdium" "org.telegram.desktop" "TelegramDesktop" ];
+    chat = [ "vesktop" "dev.vencord.Vesktop" "signal" "ferdium" "org.telegram.desktop" "TelegramDesktop" ];
     minecraft = [ "org.prismlauncher.PrismLauncher" "com.mojang.minecraft" ];
     # the manager and its VM windows
     vm = [ ".virt-manager-wrapped" "virt-manager" ];

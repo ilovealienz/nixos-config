@@ -1,10 +1,14 @@
-# Super+a: audio menu. Enter switches output/mic (current mic: mute),
-# Shift+Enter hides or renames. Settings in ~/.config/uwuaudio.
-{ config, pkgs, lib, ... }:
+# Super+Shift+A: audio menu, outputs and mics as rows (audio-ui from msqu, in a
+# kitty panel). Arrows move, Enter switches (current mic: mute), r renames,
+# h hides, x resets a name. Settings in ~/.config/uwuaudio.
+{ config, pkgs, lib, osConfig, ... }:
 let
-  audioMenu = pkgs.writeShellApplication {
-    name = "audio-menu";
-    runtimeInputs = [ pkgs.pulseaudio pkgs.jq pkgs.fuzzel pkgs.coreutils pkgs.gnugrep pkgs.gawk ];
+  colours = pkgs.writeText "audio-ui.conf"
+    (lib.concatStrings (lib.mapAttrsToList (n: v: "color ${n} ${v}\n") osConfig.theme.colors));
+
+  loop = pkgs.writeShellApplication {
+    name = "audio-menu-loop";
+    runtimeInputs = [ config.my.msquUi pkgs.pulseaudio pkgs.jq pkgs.coreutils pkgs.gnugrep pkgs.gawk pkgs.libnotify ];
     text = ''
       cfg="''${XDG_CONFIG_HOME:-$HOME/.config}/uwuaudio"
       hidden="$cfg/hidden" names="$cfg/names"
@@ -18,6 +22,7 @@ let
           if (i && n == k) { print v; exit } }' "$names"
       }
       drop_nickname() {
+        touch "$names"
         awk -v k="$1" '{ i = index($0, "="); n = substr($0, 1, i - 1)
           gsub(/^ +| +$/, "", n); if (!i || n != k) print }' "$names" > "$names.tmp"
         mv "$names.tmp" "$names"
@@ -25,16 +30,17 @@ let
       label() {
         local n
         n=$(nickname "$1")
-        printf '%s' "''${n:-$2}"
+        printf '%s' "''${n:-$2}" | tr '\t\n' '  '
       }
       valid() { [[ $1 =~ ^[0-9]+$ ]] && (( $1 < $2 )); }
-      menu() {
-        fuzzel --dmenu --index --config ${config.my.pickerFuzzel} --width 60 \
-          --font 'MonaspiceAr Nerd Font:size=11' "$@"
-      }
+      ui() { audio-ui --config ${colours} --frame "$@"; }
 
+      last=""   # the device acted on, selected again (not after switching output)
       while :; do
-        sink=$(pactl get-default-sink)
+        if ! sink=$(pactl get-default-sink); then
+          notify-send -a audio "audio menu" "can't reach PipeWire"
+          exit 1
+        fi
         source=$(pactl get-default-source)
         sinks=$(pactl -f json list sinks)
         sources=$(pactl -f json list sources \
@@ -42,62 +48,76 @@ let
         desc() { jq -r --arg n "$2" '.[] | select(.name == $n) | .description // .name' <<< "$1"; }
         muted=$(jq -r --arg n "$source" '.[] | select(.name == $n) | .mute' <<< "$sources")
 
-        lines=() acts=()
-        lines+=("── current ─────────────────────────────") acts+=("-")
-        d=$(desc "$sinks" "$sink")
-        lines+=("   output  $(label "$sink" "''${d:-$sink}")") acts+=("cursink $sink")
-        tag=""; [ "$muted" = true ] && tag="   [muted]"
-        d=$(desc "$sources" "$source")
-        lines+=("   mic     $(label "$source" "''${d:-$source}")$tag") acts+=("mute $source")
-
-        lines+=("── outputs ─────────────────────────────") acts+=("-")
+        # "GROUP<tab>LABEL<tab>FLAGS" per device. Outputs: the one in use
+        # second, after the first other one, which starts selected (Enter
+        # switches to it). Mics: the one in use first (Down, Enter: mute).
+        items=() acts=() sel="" now=""
+        add() {   # group label flags act name
+          [ "$5" = "$last" ] && sel=''${#items[@]}
+          items+=("$1"$'\t'"$2"$'\t'"$3") acts+=("$4 $5")
+        }
+        others=()
         while IFS=$'\t' read -r name d; do
-          grep -Fxq -- "$name" "$hidden" && continue
-          lines+=("   $(label "$name" "$d")") acts+=("sink $name")
-        done < <(jq -r --arg n "$sink" '.[] | select(.name != $n) | [.name, .description // .name] | @tsv' <<< "$sinks")
+          if [ "$name" = "$sink" ]; then
+            now=$(label "$name" "$d")
+          elif ! grep -Fxq -- "$name" "$hidden"; then
+            others+=("$name"$'\t'"$(label "$name" "$d")")
+          fi
+        done < <(jq -r '.[] | [.name, .description // .name] | @tsv' <<< "$sinks")
+        for o in "''${!others[@]}"; do
+          IFS=$'\t' read -r name l <<< "''${others[$o]}"
+          add output "$l" "" sink "$name"
+          if [ "$o" = 0 ] && [ -n "$now" ]; then add output "$now" cur cursink "$sink"; fi
+        done
+        if [ "''${#others[@]}" = 0 ] && [ -n "$now" ]; then add output "$now" cur cursink "$sink"; fi
 
-        lines+=("── mics ────────────────────────────────") acts+=("-")
+        mic=""
+        others=()
         while IFS=$'\t' read -r name d; do
-          grep -Fxq -- "$name" "$hidden" && continue
-          lines+=("   $(label "$name" "$d")") acts+=("source $name")
-        done < <(jq -r --arg n "$source" '.[] | select(.name != $n) | [.name, .description // .name] | @tsv' <<< "$sources")
+          if [ "$name" = "$source" ]; then
+            mic=$(label "$name" "$d")
+          elif ! grep -Fxq -- "$name" "$hidden"; then
+            others+=("$name"$'\t'"$(label "$name" "$d")")
+          fi
+        done < <(jq -r '.[] | [.name, .description // .name] | @tsv' <<< "$sources")
+        flags=cur; [ "$muted" = true ] && flags=cur,muted
+        if [ -n "$mic" ]; then add input "$mic" "$flags" mute "$source"; fi
+        for o in "''${others[@]}"; do
+          IFS=$'\t' read -r name l <<< "$o"
+          add input "$l" "" source "$name"
+        done
+        tag=""; [ "$muted" = true ] && tag=" (muted)"
+        now="now: ''${now:-no output} · ''${mic:-no mic}$tag"
 
         count=$(grep -c . "$hidden" || true)
         if [ "$count" -gt 0 ]; then
-          lines+=("   show hidden ($count)") acts+=("hidden -")
+          items+=($'\t'"show hidden ($count)"$'\t') acts+=("hidden -")
         fi
 
-        rc=0
-        i=$(printf '%s\n' "''${lines[@]}" | menu --prompt 'audio: ' \
-              --placeholder 'enter: switch · shift+enter: hide/rename · current mic: mute') || rc=$?
-        [ -n "$i" ] || exit 0
-        valid "$i" "''${#acts[@]}" || continue   # nothing matched the search
-
+        # "ACTION N [NAME]"; nothing on Esc
+        answer=$(printf '%s\n' "''${items[@]}" | ui --select "''${sel:-0}" --note "$now") || exit 0
+        read -r what i new <<< "$answer"
+        valid "$i" "''${#acts[@]}" || continue
         read -r kind name <<< "''${acts[$i]}"
-        if [ "$rc" = 10 ]; then   # Shift+Enter: device options
-          case "$kind" in sink|source|mute|cursink) ;; *) continue ;; esac
-          opts=("rename")
-          case "$kind" in sink|source) opts=("hide" "rename") ;; esac   # current devices can't be hidden
-          [ -n "$(nickname "$name")" ] && opts+=("reset name")
-          j=$(printf '%s\n' "''${opts[@]}" | menu --prompt 'device: ') || continue
-          valid "$j" "''${#opts[@]}" || continue
-          case "''${opts[$j]}" in
-            hide)
-              [ -s "$hidden" ] && [ -n "$(tail -c1 "$hidden")" ] && echo >> "$hidden"
-              echo "$name" >> "$hidden" ;;
-            rename)
-              # no entries: whatever is typed is printed on Enter
-              new=$(fuzzel --dmenu --width 60 --font 'MonaspiceAr Nerd Font:size=11' \
-                      --prompt 'new name: ' --placeholder 'type a name, enter to save' \
-                      < /dev/null) || continue
-              [ -n "$new" ] || continue
-              touch "$names"
-              drop_nickname "$name"
-              printf '%s = %s\n' "$name" "$new" >> "$names" ;;
-            "reset name") drop_nickname "$name" ;;
-          esac
-          continue
-        fi
+        last=$name
+        [ "$what $kind" = "pick sink" ] && last=""
+
+        case "$what" in
+          hide)
+            # current devices can't be hidden
+            case "$kind" in sink|source) ;; *) continue ;; esac
+            [ -s "$hidden" ] && [ -n "$(tail -c1 "$hidden")" ] && echo >> "$hidden"
+            echo "$name" >> "$hidden"
+            continue ;;
+          rename|reset)
+            case "$kind" in sink|source|mute|cursink) ;; *) continue ;; esac
+            drop_nickname "$name"
+            [ "$what" = rename ] && [ -n "$new" ] && printf '%s = %s\n' "$name" "$new" >> "$names"
+            continue ;;
+          pick) ;;
+          *) continue ;;
+        esac
+
         case "$kind" in
           sink)
             # move streams that were on the old default
@@ -120,18 +140,28 @@ let
             mapfile -t hnames < <(grep . "$hidden")
             hl=()
             for n in "''${hnames[@]}"; do
-              d=$(desc "$all" "$n"); hl+=("   $(label "$n" "''${d:-$n}")")
+              d=$(desc "$all" "$n"); hl+=("hidden (enter shows one again)"$'\t'"$(label "$n" "''${d:-$n}")"$'\t')
             done
-            j=$(printf '%s\n' "''${hl[@]}" | menu --prompt 'hidden: ' \
-                  --placeholder 'enter: show it again') || continue
-            valid "$j" "''${#hnames[@]}" || continue
+            answer=$(printf '%s\n' "''${hl[@]}" | ui --list) || continue
+            read -r what j _ <<< "$answer"
+            if [ "$what" != pick ] || ! valid "$j" "''${#hnames[@]}"; then continue; fi
             grep -Fxv -- "''${hnames[$j]}" "$hidden" > "$hidden.tmp" || true
             mv "$hidden.tmp" "$hidden" ;;
         esac
       done
     '';
   };
+
+  # a layer-shell overlay like msqu's, so it shows over fullscreen windows
+  audioMenu = pkgs.writeShellApplication {
+    name = "audio-menu";
+    runtimeInputs = [ pkgs.kitty ];
+    text = ''
+      exec kitty +kitten panel --edge=center-sized --layer=overlay --focus-policy=exclusive \
+        --columns=760px --lines=340px --app-id=audio-menu ${lib.getExe loop}
+    '';
+  };
 in
 {
-  wayland.windowManager.sway.config.keybindings."Mod4+a" = "exec ${lib.getExe audioMenu}";
+  wayland.windowManager.sway.config.keybindings."Mod4+Shift+a" = "exec ${lib.getExe audioMenu}";
 }

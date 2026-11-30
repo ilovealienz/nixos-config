@@ -126,6 +126,9 @@
     download-buffer-size = 256 * 1024 * 1024;
     # give up on an unreachable cache after 5s, not 5 minutes
     connect-timeout = 5;
+    # own packages, built once on pc and uploaded by nxcache
+    extra-substituters = [ "https://ilovealienz.cachix.org" ];
+    extra-trusted-public-keys = [ "ilovealienz.cachix.org-1:H3R3T8L2Qcg6geX5xbLKQm6RkKKC0L7D65Y3hlrIdgw=" ];
   };
   # builds yield to the desktop
   nix.daemonCPUSchedPolicy = "batch";

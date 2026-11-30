@@ -105,6 +105,8 @@ pub enum Key {
     BackTab,
     Up,
     Down,
+    Left,
+    Right,
     PageUp,
     PageDown,
     Home,
@@ -169,6 +171,10 @@ pub fn parse(b: &[u8]) -> Vec<Key> {
             (b"\x1bOA", Key::Up),
             (b"\x1b[B", Key::Down),
             (b"\x1bOB", Key::Down),
+            (b"\x1b[C", Key::Right),
+            (b"\x1bOC", Key::Right),
+            (b"\x1b[D", Key::Left),
+            (b"\x1bOD", Key::Left),
             (b"\x1b[Z", Key::BackTab),
             (b"\x1b[3~", Key::Delete),
             (b"\x1b[5~", Key::PageUp),
@@ -337,6 +343,7 @@ mod tests {
         assert_eq!(parse(b"\x1b"), [Key::Esc]);
         assert_eq!(parse("é→".as_bytes()), [Key::Char('é'), Key::Char('→')]);
         assert_eq!(parse(b"\x1b[1;5C x"), [Key::Char(' '), Key::Char('x')]);
+        assert_eq!(parse(b"\x1b[C\x1b[D\x1bOC"), [Key::Right, Key::Left, Key::Right]);
         assert_eq!(parse(b"\x7f\x15\x17\x18\x03"), [Key::Backspace, Key::CtrlU, Key::CtrlW, Key::CtrlX, Key::Quit]);
         assert_eq!(parse(b"\x10\x13"), [Key::CtrlP, Key::CtrlS]);
     }
