@@ -1,6 +1,36 @@
-{ osConfig, ... }:
-let c = osConfig.theme.colors; in
+{ config, lib, osConfig, pkgs, ... }:
+let
+  c = osConfig.theme.colors;
+
+  # apps kept at the top of Super+R, first one highest, by desktop file name
+  # (librewolf.desktop is "librewolf")
+  pins = [
+    "librewolf"
+    "spotifast"
+    "dev.vencord.Vesktop"
+    "signal"
+    "steam"
+    "org.prismlauncher.PrismLauncher"
+    "ferdium"
+    "com.usebottles.bottles"
+    "com.brave.Browser"
+    "mpv"
+    "io.missioncenter.MissionCenter"
+    "ai.storyteller.photocraft"
+    "org.vinegarhq.Sober"
+  ];
+
+  # Super+R's launch counts (sway.nix passes it with --cache): in
+  # ~/.local/state, so cache cleaners don't reset them
+  cache = "${config.xdg.stateHome}/fuzzel";
+in
 {
+  home.activation.fuzzelPins = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run ${pkgs.python3}/bin/python3 ${../scripts/fuzzel/pins.py} \
+      ${lib.escapeShellArg cache} ${lib.escapeShellArg "${config.xdg.cacheHome}/fuzzel"} \
+      ${pkgs.writeText "fuzzel-pins.json" (builtins.toJSON pins)}
+  '';
+
   programs.fuzzel = {
     enable = true;
     settings = {

@@ -16,12 +16,6 @@
       share = true;
     };
 
-    historySubstringSearch = {
-      enable = true;
-      searchUpKey = [ "^[[A" ];
-      searchDownKey = [ "^[[B" ];
-    };
-
     shellAliases = {
       fpup = "flatpak update";
       v = "nvim";
@@ -39,6 +33,14 @@
       }
 
       PROMPT='%(?:%F{green}➜:%F{red}➜)%f %F{cyan}%c%f $(git_prompt) '
+
+      # Up/Down: history entries starting with what's typed (as oh-my-zsh
+      # does), in both cursor key modes
+      autoload -U up-line-or-beginning-search down-line-or-beginning-search
+      zle -N up-line-or-beginning-search
+      zle -N down-line-or-beginning-search
+      bindkey '^[[A' up-line-or-beginning-search '^[OA' up-line-or-beginning-search
+      bindkey '^[[B' down-line-or-beginning-search '^[OB' down-line-or-beginning-search
 
       [[ -f ~/.aliases ]] && source ~/.aliases
     '';

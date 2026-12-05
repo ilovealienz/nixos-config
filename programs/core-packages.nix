@@ -43,6 +43,7 @@ in
     neovim
     mission-center
     gnome-disk-utility
+    bleachbit
     proton-vpn
     xdg-utils
     fzf

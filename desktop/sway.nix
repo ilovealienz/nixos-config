@@ -80,7 +80,8 @@ in
 
         # launching
         "${mod}+Shift+r" = "exec ${wmenuRun}";
-        "${mod}+r" = "exec fuzzel";
+        # the app launcher keeps its launch counts here (pins: fuzzel.nix)
+        "${mod}+r" = "exec fuzzel --cache=${config.xdg.stateHome}/fuzzel";
         # follow to its workspace when placement is on
         "${mod}+Return" = "exec kitty; exec ${lib.getExe follow} 4";
         "${mod}+Shift+Return" = "exec foot; exec ${lib.getExe follow} 4";
