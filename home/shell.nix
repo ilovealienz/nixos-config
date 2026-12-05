@@ -29,10 +29,16 @@
         local ref dirty
         ref=$(git symbolic-ref --short HEAD 2>/dev/null) || return
         [[ -n $(git status --porcelain 2>/dev/null) ]] && dirty=' %F{yellow}✗%f'
-        echo "%F{blue}git:(%F{red}''${ref}%F{blue})%f''${dirty}"
+        echo "%F{blue}git:(%F{red}''${ref}%F{blue})%f''${dirty} "
       }
 
-      PROMPT='%(?:%F{green}➜:%F{red}➜)%f %F{cyan}%c%f $(git_prompt) '
+      # user@host over SSH, and inside nix-shell / nix develop
+      prompt_tags=
+      [[ -n $SSH_CONNECTION ]] && prompt_tags+='%F{yellow}%n@%m%f '
+      [[ -n $IN_NIX_SHELL ]] && prompt_tags+='%F{magenta}nix%f '
+
+      # then ✦N when there are background jobs
+      PROMPT="$prompt_tags"'%(?:%F{green}➜:%F{red}➜)%f %F{cyan}%c%f $(git_prompt)%(1j.%F{yellow}✦%j%f .)'
 
       # Up/Down: history entries starting with what's typed (as oh-my-zsh
       # does), in both cursor key modes
