@@ -93,10 +93,14 @@ impl Bus {
         let r = unsafe {
             sd_bus_get_property_strv(self.0, d.as_ptr(), p.as_ptr(), i.as_ptr(), m.as_ptr(), ptr::null_mut(), &mut ret)
         };
-        if r < 0 || ret.is_null() {
+        if r < 0 {
             return None;
         }
         let mut out = Vec::new();
+        // sd-bus gives no list at all (not an empty one) for an empty array
+        if ret.is_null() {
+            return Some(out);
+        }
         unsafe {
             let mut at = ret;
             while !(*at).is_null() {
@@ -135,7 +139,8 @@ fn cs(s: &str) -> Option<CString> {
 }
 
 /// One name per tray app (its title, else its id), or None if there's no
-/// tray to ask.
+/// tray to ask. Like waybar's tray, leaves out Passive items (hidden by
+/// their app) and ones without an Id (including ones that are gone).
 fn tray_apps() -> Option<Vec<String>> {
     let bus = Bus::open()?;
     let items = bus.strv(
@@ -148,18 +153,27 @@ fn tray_apps() -> Option<Vec<String>> {
     Some(
         items
             .iter()
-            .map(|it| {
+            .filter_map(|it| {
                 // "<bus name>/<object path>"
                 let (dest, path) = match it.find('/') {
                     Some(at) => (&it[..at], &it[at..]),
                     None => (it.as_str(), "/StatusNotifierItem"),
                 };
+                let status = bus.string(dest, path, ITEM, "Status");
+                if status.as_deref() == Some("Passive") {
+                    return None;
+                }
+                // waybar drops items without an Id (and a gone item has none)
+                let id = bus.string(dest, path, ITEM, "Id").filter(|i| !i.trim().is_empty());
+                id.as_ref()?;
                 let title = bus.string(dest, path, ITEM, "Title").map(|t| t.trim().to_string());
-                title
-                    .filter(|t| !t.is_empty())
-                    .or_else(|| bus.string(dest, path, ITEM, "Id").map(|i| tidy_id(i.trim())))
-                    .filter(|n| !n.is_empty())
-                    .unwrap_or_else(|| dest.to_string())
+                Some(
+                    title
+                        .filter(|t| !t.is_empty())
+                        .or_else(|| id.map(|i| tidy_id(i.trim())))
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or_else(|| dest.to_string()),
+                )
             })
             .collect(),
     )
@@ -235,18 +249,18 @@ fn js(s: &str) -> String {
 fn status(compact: bool) {
     let out = std::env::var("WAYBAR_OUTPUT_NAME").unwrap_or_default();
     let (l, r) = if compact { ("", "") } else { ("[", "]") };
-    if !out.is_empty() && dir().join(&out).exists() {
-        println!(r#"{{"text":"{l}&lt;{r}","tooltip":"click to hide","class":"open"}}"#);
-        return;
-    }
     let apps = cached_apps().or_else(|| {
         // not read yet: the tray's first update hasn't run
         let a = tray_apps()?;
         save_apps(&a);
         Some(a)
     });
-    // no tray apps: no output hides the toggle
+    // no tray apps: no output hides the toggle, open or not
     let Some(apps) = apps.filter(|a| !a.is_empty()) else { return };
+    if !out.is_empty() && dir().join(&out).exists() {
+        println!(r#"{{"text":"{l}&lt;{r}","tooltip":"click to hide","class":"open"}}"#);
+        return;
+    }
     let tip = apps.iter().map(|a| esc(a)).collect::<Vec<_>>().join("\n");
     println!(
         r#"{{"text":"{l}{}{r}","tooltip":{},"class":"closed"}}"#,
@@ -255,13 +269,16 @@ fn status(compact: bool) {
     );
 }
 
+/// Reads the tray apps and saves them; true if they changed.
+fn reread() -> bool {
+    tray_apps().is_some_and(|apps| save_apps(&apps))
+}
+
 fn update() {
     // the bars are refreshed only when something changed (each bar's tray
     // runs this, so a change arrives several times)
-    if let Some(apps) = tray_apps() {
-        if save_apps(&apps) {
-            refresh_bars();
-        }
+    if reread() {
+        refresh_bars();
     }
 }
 
@@ -327,6 +344,8 @@ fn flip() {
     if last.is_some_and(|l| now.saturating_sub(l) < DOUBLE_CLICK.as_millis()) {
         return;
     }
+    // also catches tray changes waybar didn't report
+    reread();
     let state = d.join(&out);
     if state.exists() {
         let _ = fs::remove_file(&state);

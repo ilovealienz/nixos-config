@@ -35,6 +35,8 @@
   boot.loader.systemd-boot.configurationLimit = 10;
   # no kernel command-line editing at boot (init=/bin/sh is a root shell)
   boot.loader.systemd-boot.editor = false;
+  # the standard 80x25 text mode, so the menu looks the same on every screen
+  boot.loader.systemd-boot.consoleMode = "0";
 
   # SFTP support
   services.gvfs.enable = true;
