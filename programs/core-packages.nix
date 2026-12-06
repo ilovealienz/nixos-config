@@ -37,8 +37,6 @@ in
     tealdeer
     fastfetch
     alsa-utils
-   (brave.override { commandLineArgs = "--ozone-platform=x11"; })
-    librewolf-bin
     vscodium
     neovim
     mission-center

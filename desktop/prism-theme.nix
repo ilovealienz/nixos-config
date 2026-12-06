@@ -85,8 +85,11 @@ let
   '';
 in
 {
-  xdg.dataFile."PrismLauncher/themes/Desktop" = {
-    source = theme;
-    recursive = true;
-  };
+  # copied, as the flatpak can't follow links into /nix/store
+  home.activation.prismTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    d="$HOME/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/themes"
+    run mkdir -p "$d"
+    run rm -rf "$d/Desktop"
+    run cp -rL --no-preserve=mode ${theme} "$d/Desktop"
+  '';
 }

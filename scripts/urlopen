@@ -5,24 +5,27 @@ set -u
 
 url=${1:-}
 
-# label|command; the first installed one is the default
-ENTRIES='librewolf|librewolf
-brave|brave
+# label|command; the first installed one is the default. fp:<id> is a flatpak
+ENTRIES='librewolf|fp:io.gitlab.librewolf-community
+brave|fp:com.brave.Browser
 chromium|chromium
-librewolf private|librewolf --private-window
-brave private|brave --incognito
+librewolf private|fp:io.gitlab.librewolf-community --private-window
+brave private|fp:com.brave.Browser --incognito
 mpv|mpv
 copy|@copy
 qr|@qr'
 
 if [ -z "$url" ]; then
-    exec librewolf
+    exec flatpak run io.gitlab.librewolf-community
 fi
 
-# keep only entries whose binary exists
+# keep only entries that are installed
 avail=$(printf '%s\n' "$ENTRIES" | while IFS='|' read -r label cmd; do
     case "$cmd" in
         @*) printf '%s|%s\n' "$label" "$cmd" ;;
+        fp:*) id=${cmd#fp:}; id=${id%% *}
+            [ -d "/var/lib/flatpak/app/$id" ] || [ -d "$HOME/.local/share/flatpak/app/$id" ] &&
+                printf '%s|%s\n' "$label" "$cmd" ;;
         *)  bin=${cmd%% *}
             command -v "$bin" >/dev/null 2>&1 && printf '%s|%s\n' "$label" "$cmd" ;;
     esac
@@ -65,6 +68,10 @@ case "$cmd" in
         fi
         exit 0
         ;;
+esac
+
+case "$cmd" in
+    fp:*) cmd="flatpak run ${cmd#fp:}" ;;
 esac
 
 # detached, so it outlives the caller

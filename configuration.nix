@@ -97,8 +97,8 @@
 
   # shell aliases for generic browser names
   environment.shellAliases = {
-    chromium-browser = "brave";
-    x-www-browser = "librewolf";
+    chromium-browser = "flatpak run com.brave.Browser";
+    x-www-browser = "flatpak run io.gitlab.librewolf-community";
   };
 
   # User

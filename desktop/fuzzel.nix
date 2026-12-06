@@ -3,9 +3,9 @@ let
   c = osConfig.theme.colors;
 
   # apps kept at the top of Super+R, first one highest, by desktop file name
-  # (librewolf.desktop is "librewolf")
+  # (io.gitlab.librewolf-community.desktop is "io.gitlab.librewolf-community")
   pins = [
-    "librewolf"
+    "io.gitlab.librewolf-community"
     "spotifast"
     "dev.vencord.Vesktop"
     "signal"

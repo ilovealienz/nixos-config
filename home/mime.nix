@@ -4,7 +4,7 @@ let
   audio   = "mpv.desktop";
   image   = "imv.desktop";
   browser = "urlopen.desktop";
-  pdf     = "librewolf.desktop";
+  pdf     = "io.gitlab.librewolf-community.desktop";
   editor  = "codium.desktop";
   files   = "thunar.desktop";
   archive = "xarchiver.desktop";
