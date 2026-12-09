@@ -1,19 +1,19 @@
 //! sway-helpers: small additions to sway, in one process.
 //!
-//!   group-drag  Super+Shift+drag moves a whole tab group
-//!   app-group   related apps join one tabbed group when they open
-//!   group-end   a tab group left with one window ends (10s later if moved)
-//!   open-beside new windows open beside the others, not underneath
-//!               (runs in app-group's thread)
-//!   attention   XWayland attention requests are counted in the title
-//!   steam-rpc   the Steam game running shown as Discord Rich Presence
+//!   group-drag   Super+Shift+drag moves a whole tab group
+//!   app-group    related apps join one tabbed group when they open
+//!   group-end    a tab group left with one window ends (10s later if moved)
+//!   master-stack new windows go into a master and stack, or dwindle
+//!                (runs in app-group's thread)
+//!   attention    XWayland attention requests are counted in the title
+//!   steam-rpc    the Steam game running shown as Discord Rich Presence
 //!
 //! Each runs in its own thread, restarted with backoff if it panics.
 //!
 //! Usage: sway-helpers [--group NAME=APP,APP...]... [--title-suffix TEXT]
 //!                     [--steam-game STEAM_ID=DISCORD_ID]...
 //!                     [--no-group-drag] [--no-app-group] [--no-group-end]
-//!                     [--no-open-beside] [--no-attention] [--no-steam-rpc]
+//!                     [--no-master-stack] [--no-attention] [--no-steam-rpc]
 
 mod app_group;
 mod attention;
@@ -21,7 +21,7 @@ mod group_drag;
 mod group_end;
 mod ipc;
 mod json;
-mod open_beside;
+mod master_stack;
 mod steam_rpc;
 mod x11;
 
@@ -69,7 +69,7 @@ pub struct Config {
     pub groups: Vec<(String, Vec<String>)>, // name -> lower-cased apps
     pub title_suffix: String,
     pub app_group: bool,
-    pub open_beside: bool,
+    pub master_stack: bool,
     pub steam_games: Vec<(u32, String)>, // steam id -> discord app id
 }
 
@@ -107,7 +107,7 @@ fn usage(msg: &str) -> ! {
     eprintln!("usage: sway-helpers [--group NAME=APP,APP...]... [--title-suffix TEXT]");
     eprintln!("                    [--steam-game STEAM_ID=DISCORD_ID]...");
     eprintln!("                    [--no-group-drag] [--no-app-group] [--no-group-end]");
-    eprintln!("                    [--no-open-beside] [--no-attention] [--no-steam-rpc]");
+    eprintln!("                    [--no-master-stack] [--no-attention] [--no-steam-rpc]");
     exit(2)
 }
 
@@ -122,7 +122,7 @@ fn main() {
         groups: Vec::new(),
         title_suffix: String::new(),
         app_group: true,
-        open_beside: true,
+        master_stack: true,
         steam_games: Vec::new(),
     };
     let (mut drag, mut group, mut end, mut beside, mut attention, mut steam) = (true, true, true, true, true, true);
@@ -157,7 +157,7 @@ fn main() {
             "--no-group-drag" => drag = false,
             "--no-app-group" => group = false,
             "--no-group-end" => end = false,
-            "--no-open-beside" => beside = false,
+            "--no-master-stack" => beside = false,
             "--no-attention" => attention = false,
             "--no-steam-rpc" => steam = false,
             other => usage(&format!("unknown argument {other:?}")),
@@ -170,7 +170,7 @@ fn main() {
         usage("nothing to do");
     }
     cfg.app_group = group;
-    cfg.open_beside = beside;
+    cfg.master_stack = beside;
 
     let cfg = Arc::new(cfg);
     if drag {

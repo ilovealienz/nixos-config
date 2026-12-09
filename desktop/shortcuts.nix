@@ -8,7 +8,6 @@ let
 
   sections = [
     { name = "Toggles"; note = "press again to switch back"; items = [
-      (k [ "Super" "Alt" "P" ] "Window placement" "off: apps open on the workspace you're on")
       (k [ "Super" "Alt" "G" ] "App grouping" "off: related apps stop joining one tab group")
       (k [ "Super" "U" ] "Urgent marking" "red border when IMVU, Steam chats… want attention")
       (k [ "Shift" "Print" ] "Screen recording" "or click the red dot in waybar to stop")
@@ -17,15 +16,16 @@ let
       (k [ "Right-click idle sliver" ] "Game mode" "green: stay awake, GameMode on")
     ]; }
     { name = "Launch"; items = [
-      (k [ "Super" "Return" ] "Kitty" "jumps to workspace 4 while placement is on")
+      (k [ "Super" "Return" ] "Kitty" "jumps to workspace 4 while app placement is on")
       (k [ "Super" "Shift" "Return" ] "Foot" "lighter terminal, no images; workspace 4 too")
-      (k [ "Super" "E" ] "Thunar" "jumps to workspace 5 while placement is on")
+      (k [ "Super" "E" ] "Thunar" "jumps to workspace 5 while app placement is on")
       (k [ "Super" "Alt" "E" ] "Yazi" "terminal file manager; workspace 5 too")
       (k [ "Super" "R" ] "App launcher" "fuzzel")
       (k [ "Super" "Shift" "R" ] "Run a command" "wmenu-run")
       (k [ "Super" ";" ] "Emoji picker" "Enter types it, Shift+Enter copies it")
       (k [ "Super" "Shift" "A" ] "Audio menu" "outputs, mics, mute, hide, rename")
       (k [ "Super" "Shift" "P" ] "Power menu" "profile, battery limit; or click the battery")
+      (k [ "Super" "Alt" "P" ] "Layout menu" "master stack or dwindle, with or without app placement; or click the layout symbol")
       (k [ "Super" "/" ] "This list" "")
     ]; }
     { name = "Yazi"; note = "arrow keys work like h/j/k/l"; items = [
@@ -73,7 +73,7 @@ let
       (k [ "Super" "Shift" "1-9" ] "Send window to workspace" "")
       (k [ "Super" "Shift" ",/." ] "Move workspace to left / right monitor" "")
     ]; }
-    { name = "App placement"; note = "while Super+Alt+P is on"; items = [
+    { name = "App placement"; note = "unless turned off in the layout menu (Super+Alt+P)"; items = [
       (k [ "1" ] "LibreWolf, Brave, Firefox" "")
       (k [ "2" ] "Spotifast, Spotify, Signal, Vesktop" "")
       (k [ "3" ] "mpv" "")

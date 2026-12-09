@@ -8,7 +8,7 @@
 
 use crate::ipc::{Sway, BINDING_EVENT, WINDOW_EVENT};
 use crate::json::{Node, WindowEvent};
-use crate::{trim, Config, STACK};
+use crate::{master_stack, trim, Config, STACK};
 use std::collections::HashMap;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
@@ -32,9 +32,14 @@ fn groups(root: &Node) -> HashMap<i64, (usize, i64)> {
 }
 
 /// Split containers (not workspaces): id -> (children, the first child).
-fn splits(root: &Node) -> HashMap<i64, (usize, i64)> {
+/// Not ones master-stack sees to (a stack whose master closed, in the master
+/// and stack layout).
+fn splits(root: &Node, master_stack: bool) -> HashMap<i64, (usize, i64)> {
     let mut out = HashMap::new();
     root.each(&mut |n| {
+        if master_stack && master_stack::masterless(n) {
+            return;
+        }
         if n.kind == "con" && (n.layout == "splith" || n.layout == "splitv") && !n.nodes.is_empty() {
             out.insert(n.id, (n.nodes.len(), n.nodes[0].id));
         }
@@ -53,6 +58,7 @@ struct State {
     seen: HashMap<i64, (usize, i64)>, // the groups as last read
     splits: HashMap<i64, (usize, i64)>, // the split containers as last read
     ends: HashMap<i64, Instant>,      // group down to one -> when it ends
+    master_stack: bool,
 }
 
 impl State {
@@ -61,7 +67,7 @@ impl State {
     fn update(&mut self, sway: &mut Sway, closed: bool) {
         let root = sway.tree();
         let now = groups(&root);
-        let splits = splits(&root);
+        let splits = splits(&root, self.master_stack && !master_stack::dwindle_mode());
         drop(root);
         trim();
         let t = Instant::now();
@@ -121,7 +127,7 @@ impl State {
     }
 }
 
-pub fn run(_cfg: &Config) {
+pub fn run(cfg: &Config) {
     let mut sway = Sway::connect(NAME);
     let mut events = Sway::connect(NAME).subscribe(r#"["window","binding"]"#);
     let _closer = events.closer(); // ends the reader if this returns or panics
@@ -147,7 +153,7 @@ pub fn run(_cfg: &Config) {
         })
         .expect("start event reader");
 
-    let mut st = State::default();
+    let mut st = State { master_stack: cfg.master_stack, ..State::default() };
     st.update(&mut sway, false);
     let mut reread: Option<Instant> = None; // after a binding
 

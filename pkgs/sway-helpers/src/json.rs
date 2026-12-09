@@ -218,6 +218,10 @@ impl<'a> Parser<'a> {
 
 // ── the parts of sway's JSON this program uses ──
 
+/// The mark fullscreen-toggle (desktop/sway-helpers.nix) puts on a game it
+/// floats to make fullscreen: master-stack leaves its floating alone.
+pub const FS_FLOAT: &str = "_fs_float";
+
 /// A node of sway's tree: output, workspace, split container or window.
 #[derive(Default)]
 pub struct Node {
@@ -230,6 +234,10 @@ pub struct Node {
     pub class: String, // XWayland: window_properties.class
     pub window: u32,   // XWayland: the X11 window id, 0 otherwise
     pub focused: bool,
+    pub fs_float: bool, // marked by fullscreen-toggle while it floats a game
+    pub w: i32,         // rect: size on screen
+    pub h: i32,
+    pub current: String, // outputs: the workspace shown on it
     pub nodes: Vec<Node>,          // tiled children
     pub floating_nodes: Vec<Node>, // floating children
 }
@@ -248,6 +256,25 @@ impl Node {
                 b"app_id" => n.app_id = p.string()?,
                 b"window" => n.window = p.int()? as u32,
                 b"focused" => n.focused = p.bool()?,
+                b"current_workspace" => {
+                    if p.peek()? == b'n' {
+                        p.skip()?
+                    } else {
+                        n.current = p.string()?
+                    }
+                }
+                b"rect" => p.object(|p, k| {
+                    match k {
+                        b"width" => n.w = p.int()? as i32,
+                        b"height" => n.h = p.int()? as i32,
+                        _ => p.skip()?,
+                    }
+                    Some(())
+                })?,
+                b"marks" => p.array(|p| {
+                    n.fs_float |= p.string()? == FS_FLOAT;
+                    Some(())
+                })?,
                 b"window_properties" => {
                     if p.peek()? == b'n' {
                         p.skip()?
@@ -422,6 +449,16 @@ mod tests {
         let ev = br#"{"change": "new", "container": {"id": 9, "app_id": "vesktop", "nodes": []}}"#;
         let e = WindowEvent::from(ev).unwrap();
         assert_eq!((e.change.as_str(), e.container.id, e.container.app()), ("new", 9, "vesktop"));
+        assert!(!e.container.fs_float);
+        let ev = br#"{"change": "floating", "container": {"id": 9, "type": "con", "marks": ["x", "_fs_float"], "nodes": []}}"#;
+        let e = WindowEvent::from(ev).unwrap();
+        assert!(e.container.fs_float && e.container.kind == "con");
+        let ev = br#"{"change": "new", "container": {"id": 9, "rect": {"x": 0, "y": 0, "width": 960, "height": 1055}, "deco_rect": {"width": 1, "height": 2}, "nodes": []}}"#;
+        let e = WindowEvent::from(ev).unwrap();
+        assert_eq!((e.container.w, e.container.h), (960, 1055));
+        let out = Node::from(br#"{"id": 2, "type": "output", "current_workspace": "3", "nodes": []}"#).unwrap();
+        assert_eq!(out.current, "3");
+        assert!(Node::from(br#"{"id": 2, "type": "output", "current_workspace": null, "nodes": []}"#).unwrap().current.is_empty());
         let b = br#"{"change": "run", "binding": {"command": "nop group-drag", "symbol": "Shift_L"}}"#;
         assert_eq!(binding_command(b).unwrap(), "nop group-drag");
         assert!(reply_errors(br#"[{"success": true}, {"success": true}]"#).is_empty());

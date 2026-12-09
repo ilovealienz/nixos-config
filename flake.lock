@@ -51,11 +51,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796802435,
-        "narHash": "sha256-z+4t3voOM6Or9mgkBqPZYtnkzFYCWcTLa+iKNcKLtDc=",
+        "lastModified": 1796838288,
+        "narHash": "sha256-Ytf/3w/1rQSeOPDmgisGJ9JImnuWdgDfz6As/HEbStw=",
         "owner": "ilovealienz",
         "repo": "VeyAmoox",
-        "rev": "cf38566adebbfb322992599fe9a7252ea6c8c68c",
+        "rev": "80eaf7ce6f2f852fa91b0e082dbdbb240fc7d525",
         "type": "github"
       },
       "original": {

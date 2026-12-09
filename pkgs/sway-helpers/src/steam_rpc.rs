@@ -193,7 +193,7 @@ mod tests {
             groups: Vec::new(),
             title_suffix: String::new(),
             app_group: false,
-            open_beside: false,
+            master_stack: false,
             steam_games: games.iter().map(|(s, d)| (*s, d.to_string())).collect(),
         }
     }

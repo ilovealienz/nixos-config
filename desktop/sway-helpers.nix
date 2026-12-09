@@ -3,7 +3,8 @@
 #   group-drag   Super+Shift+drag moves a whole tab group
 #   app-group    related apps open as one tab group (Super+Alt+g toggles)
 #   group-end    a tab group of one becomes a plain window
-#   open-beside  new windows open beside, not below (Super+s/t to override)
+#   master-stack new windows go into a master and stack, or dwindle as in
+#                Hyprland (Super+Alt+p, placement.nix); Super+s/t to override
 #   attention    XWayland attention requests shown as a count in the title
 #                (Super+u also marks them urgent)
 #   steam-rpc    the Steam game running shown in Discord (Vesktop) under
@@ -54,7 +55,7 @@ let
 
   swayHelpers = pkgs.rustPlatform.buildRustPackage {
     pname = "sway-helpers";
-    version = "1.3.0";
+    version = "1.6.0";
     src = ../pkgs/sway-helpers;
     cargoLock.lockFile = ../pkgs/sway-helpers/Cargo.lock;   # no dependencies
   };
@@ -79,6 +80,7 @@ let
   urgentToggle = toggle "attention-urgent-toggle" "xwayland-attention/urgent" "on" "off" "xwayland urgent";
 
   # ── Super+f: Proton games are floated first (they revert fullscreen tiled) ──
+  # The _fs_float mark keeps master-stack from moving them while floated.
   fsToggle = pkgs.writeShellApplication {
     name = "fullscreen-toggle";
     runtimeInputs = [ pkgs.jq pkgs.sway ];
@@ -103,8 +105,9 @@ let
         case "$border" in normal|pixel) restore="$border $width" ;; *) restore=$border ;; esac
         swaymsg -q "[con_id=$id] border $other"
         swaymsg -q "[con_id=$id] border $restore"
+        swaymsg -q "[con_id=$id] unmark _fs_float"
       else
-        swaymsg -q "[con_id=$id] floating enable"
+        swaymsg -q "[con_id=$id] mark --add _fs_float, floating enable"
         sleep 0.2   # let the game settle at its own size first
         swaymsg -q "[con_id=$id] fullscreen enable"
       fi
@@ -184,7 +187,7 @@ in
 {
   systemd.user.services.sway-helpers = {
     Unit = {
-      Description = "Tab group dragging, app grouping, ending groups of one, opening windows beside, XWayland attention and Steam games in Discord for sway";
+      Description = "Tab group dragging, app grouping, ending groups of one, master stack and dwindle layouts, XWayland attention and Steam games in Discord for sway";
       After = [ "sway-session.target" ];
       PartOf = [ "sway-session.target" ];
     };
