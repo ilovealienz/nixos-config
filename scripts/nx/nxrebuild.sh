@@ -1,11 +1,6 @@
 # nxrebuild: rebuild and switch this machine
 nixos=/etc/nixos
 
-# files written with sudo (git pull, patches) back to you, so they can be
-# edited and saved
-sudo find "$nixos" -path "$nixos/.git" -prune -o ! -user "$(id -un)" \
-  -exec chown "$(id -un):$(id -gn)" {} +
-
 # your colors.json as local-theme.json: staged so the flake sees it, never
 # committed (no colors.json: theme.nix's defaults)
 src=~/.config/theme/colors.json
@@ -20,6 +15,11 @@ fi
 
 # hardware-configuration.nix: likewise staged, never committed
 sudo git -C "$nixos" add -f hardware-configuration.nix
+# files written with sudo (git, patches) back to you, so they can be edited
+# and nix can write flake.lock changes into .git
+sudo find "$nixos" ! -user "$(id -un)" \
+  -exec chown -h "$(id -un):$(id -gn)" {} +
+
 # nh: a build tree while building, then what changed (packages added,
 # removed, upgraded) before switching; it uses sudo itself. Activation
 # output (units restarted or failed) shown too, as nixos-rebuild did

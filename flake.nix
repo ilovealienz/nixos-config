@@ -8,15 +8,21 @@
       url = "github:nix-community/home-manager/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    veyamoox = {
+      url = "github:ilovealienz/VeyAmoox";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { nixpkgs, home-manager, ... }:
+  outputs = { nixpkgs, home-manager, veyamoox, ... }:
   let
     system = "x86_64-linux";
 
     sharedModules = [
       home-manager.nixosModules.home-manager
       { home-manager.useGlobalPkgs = true; }
+      { nixpkgs.overlays = [ veyamoox.overlays.default ]; }
     ];
 
     mkHost = { hostname, extraModules ? [] }:

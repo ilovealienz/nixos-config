@@ -73,5 +73,7 @@ in
     protonup-qt
     dolphin-emu
     pcsx2
+    # capture card viewer (github.com/ilovealienz/VeyAmoox)
+    veyamoox
   ];
 }

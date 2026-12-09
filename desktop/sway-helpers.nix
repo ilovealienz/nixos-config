@@ -6,6 +6,8 @@
 #   open-beside  new windows open beside, not below (Super+s/t to override)
 #   attention    XWayland attention requests shown as a count in the title
 #                (Super+u also marks them urgent)
+#   steam-rpc    the Steam game running shown in Discord (Vesktop) under
+#                Discord's own app for it
 #
 # Scripts: fullscreen-toggle (Super+f) and sway-cycle-group (Super+Tab,
 # Super+g, Super+Shift+j/k).
@@ -19,12 +21,40 @@ let
     vm = [ ".virt-manager-wrapped" "virt-manager" ];
   };
 
+  # Steam games Discord doesn't know: Steam id -> a Discord app made for it
+  # (discord.com/developers, named after the game). The rest come from
+  # Discord's game list, fetched by steam-rpc-games (nxupdate runs it).
+  steamGames = {
+    # "4691990" = "";  # A Weird Game About Sausage
+  };
+
+  # Discord's game list as "<steam id> <discord app id>" lines
+  steamRpcGames = pkgs.writeShellApplication {
+    name = "steam-rpc-games";
+    runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq ];
+    text = ''
+      out="''${XDG_STATE_HOME:-$HOME/.local/state}/steam-rpc/discord-games"
+      mkdir -p "$(dirname "$out")"
+      if curl -sfL --max-time 60 https://discord.com/api/v9/applications/detectable \
+          | jq -r '[.[] | .id as $d | (.third_party_skus // [])[]
+              | select(.distributor == "steam") | "\(.id) \($d)"] | unique | .[]' \
+          > "$out.tmp" && [ -s "$out.tmp" ]; then
+        mv "$out.tmp" "$out"
+        echo "steam-rpc: $(wc -l < "$out") Steam games Discord knows"
+      else
+        rm -f "$out.tmp"
+        echo "steam-rpc: couldn't fetch Discord's game list" >&2
+        exit 1
+      fi
+    '';
+  };
+
   # must match the title_format rule in sway.nix
   titleSuffix = " [XWayland]";
 
   swayHelpers = pkgs.rustPlatform.buildRustPackage {
     pname = "sway-helpers";
-    version = "1.2.0";
+    version = "1.3.0";
     src = ../pkgs/sway-helpers;
     cargoLock.lockFile = ../pkgs/sway-helpers/Cargo.lock;   # no dependencies
   };
@@ -147,12 +177,14 @@ let
   args = lib.concatMap
     (name: [ "--group" "${name}=${lib.concatStringsSep "," groups.${name}}" ])
     (lib.attrNames groups)
-    ++ [ "--title-suffix" titleSuffix ];
+    ++ [ "--title-suffix" titleSuffix ]
+    ++ lib.concatMap (s: [ "--steam-game" "${s}=${steamGames.${s}}" ])
+      (lib.filter (s: steamGames.${s} != "") (lib.attrNames steamGames));
 in
 {
   systemd.user.services.sway-helpers = {
     Unit = {
-      Description = "Tab group dragging, app grouping, ending groups of one, opening windows beside and XWayland attention for sway";
+      Description = "Tab group dragging, app grouping, ending groups of one, opening windows beside, XWayland attention and Steam games in Discord for sway";
       After = [ "sway-session.target" ];
       PartOf = [ "sway-session.target" ];
     };
@@ -163,6 +195,15 @@ in
     };
     Install.WantedBy = [ "sway-session.target" ];
   };
+
+  home.packages = [ steamRpcGames ];
+
+  # the game list on the first rebuild; nxupdate refreshes it
+  home.activation.steamRpcGames = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    if [ ! -s "''${XDG_STATE_HOME:-$HOME/.local/state}/steam-rpc/discord-games" ]; then
+      run ${lib.getExe steamRpcGames} || true
+    fi
+  '';
 
   wayland.windowManager.sway.config.keybindings = {
     "Mod4+Alt+g" = "exec ${lib.getExe groupToggle}";

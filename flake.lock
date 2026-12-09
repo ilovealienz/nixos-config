@@ -23,11 +23,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796098639,
-        "narHash": "sha256-1y2szwdr6vwZPJjJIPUh8pK+OFvCTaKpjpRpqIEb+dA=",
+        "lastModified": 1796497007,
+        "narHash": "sha256-OLXAYm7X3o5DT6GcQrD/RzZ5EzR1gPrAja/KVTvVoYI=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "8c5f4a7eea85fbc561588082cbc4da65305f3cda",
+        "rev": "3c1b4aef12b6d7161428c0a4caf721a9ebc69277",
         "type": "github"
       },
       "original": {
@@ -40,7 +40,28 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "veyamoox": "veyamoox"
+      }
+    },
+    "veyamoox": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796802435,
+        "narHash": "sha256-z+4t3voOM6Or9mgkBqPZYtnkzFYCWcTLa+iKNcKLtDc=",
+        "owner": "ilovealienz",
+        "repo": "VeyAmoox",
+        "rev": "cf38566adebbfb322992599fe9a7252ea6c8c68c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ilovealienz",
+        "repo": "VeyAmoox",
+        "type": "github"
       }
     }
   },

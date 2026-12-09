@@ -27,6 +27,8 @@ spotifast() {
 spotifast
 nxrebuild
 echo
+# Discord's game list, for Steam games in Vesktop (sway-helpers)
+steam-rpc-games || true
 flatpak update -y
 # the bar's update block
 pkill -RTMIN+11 waybar || true

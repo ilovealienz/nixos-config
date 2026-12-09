@@ -6,12 +6,14 @@
 //!   open-beside new windows open beside the others, not underneath
 //!               (runs in app-group's thread)
 //!   attention   XWayland attention requests are counted in the title
+//!   steam-rpc   the Steam game running shown as Discord Rich Presence
 //!
 //! Each runs in its own thread, restarted with backoff if it panics.
 //!
 //! Usage: sway-helpers [--group NAME=APP,APP...]... [--title-suffix TEXT]
+//!                     [--steam-game STEAM_ID=DISCORD_ID]...
 //!                     [--no-group-drag] [--no-app-group] [--no-group-end]
-//!                     [--no-open-beside] [--no-attention]
+//!                     [--no-open-beside] [--no-attention] [--no-steam-rpc]
 
 mod app_group;
 mod attention;
@@ -20,6 +22,7 @@ mod group_end;
 mod ipc;
 mod json;
 mod open_beside;
+mod steam_rpc;
 mod x11;
 
 use std::panic::{self, AssertUnwindSafe};
@@ -67,6 +70,7 @@ pub struct Config {
     pub title_suffix: String,
     pub app_group: bool,
     pub open_beside: bool,
+    pub steam_games: Vec<(u32, String)>, // steam id -> discord app id
 }
 
 /// Small stacks: nothing here recurses deeper than sway's tree.
@@ -101,8 +105,9 @@ fn supervise(name: &'static str, cfg: Arc<Config>, feature: fn(&Config)) {
 fn usage(msg: &str) -> ! {
     eprintln!("sway-helpers: {msg}");
     eprintln!("usage: sway-helpers [--group NAME=APP,APP...]... [--title-suffix TEXT]");
+    eprintln!("                    [--steam-game STEAM_ID=DISCORD_ID]...");
     eprintln!("                    [--no-group-drag] [--no-app-group] [--no-group-end]");
-    eprintln!("                    [--no-open-beside] [--no-attention]");
+    eprintln!("                    [--no-open-beside] [--no-attention] [--no-steam-rpc]");
     exit(2)
 }
 
@@ -113,8 +118,14 @@ fn main() {
         mallopt(M_ARENA_MAX, 1);
     }
 
-    let mut cfg = Config { groups: Vec::new(), title_suffix: String::new(), app_group: true, open_beside: true };
-    let (mut drag, mut group, mut end, mut beside, mut attention) = (true, true, true, true, true);
+    let mut cfg = Config {
+        groups: Vec::new(),
+        title_suffix: String::new(),
+        app_group: true,
+        open_beside: true,
+        steam_games: Vec::new(),
+    };
+    let (mut drag, mut group, mut end, mut beside, mut attention, mut steam) = (true, true, true, true, true, true);
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -131,6 +142,15 @@ fn main() {
                     .collect();
                 cfg.groups.push((name.to_string(), apps));
             }
+            "--steam-game" => {
+                let g = args.next().unwrap_or_else(|| usage("--steam-game needs STEAM_ID=DISCORD_ID"));
+                let pair = g.split_once('=').and_then(|(s, d)| {
+                    let s = s.parse::<u32>().ok()?;
+                    (!d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())).then(|| (s, d.to_string()))
+                });
+                cfg.steam_games
+                    .push(pair.unwrap_or_else(|| usage(&format!("bad steam game {g:?}, expected STEAM_ID=DISCORD_ID"))));
+            }
             "--title-suffix" => {
                 cfg.title_suffix = args.next().unwrap_or_else(|| usage("--title-suffix needs a value"));
             }
@@ -139,13 +159,14 @@ fn main() {
             "--no-group-end" => end = false,
             "--no-open-beside" => beside = false,
             "--no-attention" => attention = false,
+            "--no-steam-rpc" => steam = false,
             other => usage(&format!("unknown argument {other:?}")),
         }
     }
     if cfg.groups.is_empty() {
         group = false;
     }
-    if !(drag || group || end || beside || attention) {
+    if !(drag || group || end || beside || attention || steam) {
         usage("nothing to do");
     }
     cfg.app_group = group;
@@ -163,6 +184,9 @@ fn main() {
     }
     if attention {
         supervise("attention", cfg.clone(), attention::run);
+    }
+    if steam {
+        supervise("steam-rpc", cfg.clone(), steam_rpc::run);
     }
     // the features end the program themselves if sway goes away
     loop {

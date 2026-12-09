@@ -7,7 +7,7 @@ if [ ! -f ~/.config/cachix/cachix.dhall ]; then
 fi
 
 # the pnames of the Rust and Go builds; add new ones here
-own='msqu-ui|nxedit|nxgs|nxshortcuts|sway-helpers|theme-edit|tray-toggle|window-picker'
+own='msqu-ui|nxedit|nxgs|nxshortcuts|sway-helpers|theme-edit|tray-toggle|veyamoox|window-picker'
 
 paths=$(nix-store -qR "$(readlink -f /run/current-system)" |
   grep -E "^/nix/store/[a-z0-9]{32}-($own)-[0-9]" || true)
