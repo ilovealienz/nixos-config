@@ -2,16 +2,21 @@
 //! Discord's own app for that game. Steam starts every game (Proton or not)
 //! through `reaper SteamLaunch AppId=N`; the Steam id is matched to a Discord
 //! app id from --steam-game, then from $XDG_STATE_HOME/steam-rpc/discord-games
-//! ("<steam id> <discord id>" lines). Checked only when a window opens or
-//! closes, which is when games start and stop.
+//! ("<steam id> <discord id>" lines). Checked when a window opens or closes,
+//! and when the shown game's launcher exits: the launcher waits for the
+//! game's other processes (wineserver, say), so it's often still there when
+//! the game's window closes. The kernel says when it exits (a pidfd), so
+//! nothing is polled.
 
 use crate::ipc::{Sway, WINDOW_EVENT};
 use crate::json::WindowEvent;
-use crate::{state_file, Config};
+use crate::{state_file, Config, STACK};
 use std::fs;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Sender};
+use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const NAME: &str = "steam-rpc";
@@ -19,6 +24,55 @@ const NAME: &str = "steam-rpc";
 const TIMEOUT: Duration = Duration::from_secs(2);
 /// no Discord reply is anywhere near this
 const MAX_FRAME: usize = 1 << 20;
+/// if the kernel can't say when a process exits (before Linux 5.3): how
+/// often the launcher is looked for instead
+const FALLBACK: Duration = Duration::from_secs(60);
+
+#[repr(C)]
+struct PollFd {
+    fd: i32,
+    events: i16,
+    revents: i16,
+}
+
+extern "C" {
+    // glibc
+    fn syscall(num: i64, ...) -> i64;
+    fn poll(fds: *mut PollFd, nfds: u64, timeout: i32) -> i32;
+    fn close(fd: i32) -> i32;
+}
+
+const SYS_PIDFD_OPEN: i64 = 434;
+const POLLIN: i16 = 1;
+
+/// Blocks until process `pid` has exited. False if the kernel can't watch
+/// it (no pidfds); true at once if it's already gone.
+fn wait_exit(pid: u32) -> bool {
+    let fd = unsafe { syscall(SYS_PIDFD_OPEN, pid as i64, 0i64) } as i32;
+    if fd < 0 {
+        // ESRCH: gone already
+        return std::io::Error::last_os_error().raw_os_error() == Some(3);
+    }
+    let mut p = PollFd { fd, events: POLLIN, revents: 0 };
+    // EINTR: poll again
+    while unsafe { poll(&mut p, 1, -1) } < 0 && std::io::Error::last_os_error().kind() == ErrorKind::Interrupted {}
+    unsafe { close(fd) };
+    true
+}
+
+/// Watches the launcher of the game just shown, and asks for a check once
+/// it has exited. A thread per game, ending with its launcher.
+fn watch(tx: &Sender<()>, proc_dir: &'static Path, id: u32, pid: u32) {
+    let tx = tx.clone();
+    let _ = thread::Builder::new().name("steam-rpc-pid".into()).stack_size(STACK).spawn(move || {
+        if !wait_exit(pid) {
+            while still_running(proc_dir, id, pid) {
+                thread::sleep(FALLBACK);
+            }
+        }
+        let _ = tx.send(());
+    });
+}
 
 /// The Steam app id in a `reaper SteamLaunch AppId=N -- ...` command line.
 fn app_id(cmdline: &[u8]) -> Option<u32> {
@@ -51,6 +105,11 @@ fn running(proc_dir: &Path) -> Option<(u32, u32)> {
         }
     }
     None
+}
+
+/// Whether launcher `pid` of Steam game `id` is still running.
+fn still_running(proc_dir: &Path, id: u32, pid: u32) -> bool {
+    fs::read(proc_dir.join(pid.to_string()).join("cmdline")).ok().and_then(|c| app_id(&c)) == Some(id)
 }
 
 /// The Discord app id for a Steam app id.
@@ -166,17 +225,37 @@ pub fn run(cfg: &Config) {
         eprintln!("{NAME}: XDG_RUNTIME_DIR is not set");
         return;
     };
+    let _closer = events.closer(); // ends the reader if this returns or panics
+    let (tx, rx) = mpsc::channel::<()>();
+    let watcher = tx.clone();
+    thread::Builder::new()
+        .name("steam-rpc-ev".into())
+        .stack_size(STACK)
+        .spawn(move || {
+            while let Some((typ, body)) = events.next() {
+                if typ != WINDOW_EVENT {
+                    continue;
+                }
+                let opened_or_closed = WindowEvent::from(&body).is_some_and(|ev| ev.change == "new" || ev.change == "close");
+                if opened_or_closed && tx.send(()).is_err() {
+                    return;
+                }
+            }
+        })
+        .expect("start event reader");
+
     let map = state_file("steam-rpc/discord-games");
     let proc_dir = Path::new("/proc");
     let mut sh = Shown::default();
-    check(cfg, &mut sh, proc_dir, &run_dir, &map);
-    while let Some((typ, body)) = events.next() {
-        if typ != WINDOW_EVENT {
-            continue;
+    loop {
+        let before = sh.game.map(|(id, pid, _)| (id, pid));
+        check(cfg, &mut sh, proc_dir, &run_dir, &map);
+        // a game newly shown: told when its launcher exits
+        if let Some((id, pid, _)) = sh.game.filter(|g| Some((g.0, g.1)) != before) {
+            watch(&watcher, proc_dir, id, pid);
         }
-        let Some(ev) = WindowEvent::from(&body) else { continue };
-        if ev.change == "new" || ev.change == "close" {
-            check(cfg, &mut sh, proc_dir, &run_dir, &map);
+        if rx.recv().is_err() {
+            panic!("event reader stopped");
         }
     }
 }
@@ -228,6 +307,32 @@ mod tests {
         assert_eq!(running(&p), Some((353540, 345)));
         fs::remove_dir_all(p.join("345")).unwrap();
         assert_eq!(running(&p), None);
+    }
+
+    #[test]
+    fn watches_the_launcher() {
+        let p = tmp("watch");
+        fs::create_dir_all(p.join("345")).unwrap();
+        fs::write(p.join("345/cmdline"), b"x/reaper\0SteamLaunch\0AppId=353540\0--\0g\0").unwrap();
+        assert!(still_running(&p, 353540, 345));
+        assert!(!still_running(&p, 1, 345)); // another game
+        assert!(!still_running(&p, 353540, 346)); // gone
+        // its pid taken by something else since
+        fs::write(p.join("345/cmdline"), b"/usr/bin/foot\0").unwrap();
+        assert!(!still_running(&p, 353540, 345));
+    }
+
+    #[test]
+    fn waits_for_an_exit() {
+        let mut child = std::process::Command::new("sleep").arg("0.3").spawn().unwrap();
+        let pid = child.id();
+        let t = std::time::Instant::now();
+        let reaped = thread::spawn(move || child.wait());
+        assert!(wait_exit(pid));
+        assert!(t.elapsed() >= Duration::from_millis(250));
+        reaped.join().unwrap().unwrap();
+        // gone already
+        assert!(wait_exit(pid));
     }
 
     #[test]
