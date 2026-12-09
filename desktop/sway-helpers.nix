@@ -4,7 +4,9 @@
 #   app-group    related apps open as one tab group (Super+Alt+g toggles)
 #   group-end    a tab group of one becomes a plain window
 #   master-stack new windows go into a master and stack, or dwindle as in
-#                Hyprland (Super+Alt+p, placement.nix); Super+s/t to override
+#                Hyprland (Super+Alt+p, placement.nix); Super+s/t to override;
+#                Super+Ctrl+k makes the focused window master, Super+Ctrl+j
+#                rotates them
 #   attention    XWayland attention requests shown as a count in the title
 #                (Super+u also marks them urgent)
 #   steam-rpc    the Steam game running shown in Discord (Vesktop) under
@@ -55,7 +57,7 @@ let
 
   swayHelpers = pkgs.rustPlatform.buildRustPackage {
     pname = "sway-helpers";
-    version = "1.6.0";
+    version = "1.7.0";
     src = ../pkgs/sway-helpers;
     cargoLock.lockFile = ../pkgs/sway-helpers/Cargo.lock;   # no dependencies
   };
@@ -210,6 +212,8 @@ in
 
   wayland.windowManager.sway.config.keybindings = {
     "Mod4+Alt+g" = "exec ${lib.getExe groupToggle}";
+    "Mod4+Control+k" = "exec ${swayHelpers}/bin/sway-helpers master";
+    "Mod4+Control+j" = "exec ${swayHelpers}/bin/sway-helpers rotate";
     "Mod4+u" = "exec ${lib.getExe urgentToggle}";
 
     "Mod4+f" = "exec ${lib.getExe fsToggle}";

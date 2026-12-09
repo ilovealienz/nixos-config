@@ -10,6 +10,10 @@
 //!
 //! Each runs in its own thread, restarted with backoff if it panics.
 //!
+//! `sway-helpers master` and `sway-helpers rotate` (Super+Ctrl+k/j) instead
+//! make the focused window the master, or move every window one place on,
+//! and exit.
+//!
 //! Usage: sway-helpers [--group NAME=APP,APP...]... [--title-suffix TEXT]
 //!                     [--steam-game STEAM_ID=DISCORD_ID]...
 //!                     [--no-group-drag] [--no-app-group] [--no-group-end]
@@ -126,7 +130,16 @@ fn main() {
         steam_games: Vec::new(),
     };
     let (mut drag, mut group, mut end, mut beside, mut attention, mut steam) = (true, true, true, true, true, true);
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    if let Some(one) = args.peek().filter(|a| *a == "master" || *a == "rotate").cloned() {
+        let mut sway = ipc::Sway::connect("sway-helpers");
+        let root = sway.tree();
+        let c = if one == "master" { master_stack::make_master(&root) } else { master_stack::rotate(&root) };
+        if let Some(c) = c {
+            sway.run(&c);
+        }
+        return;
+    }
     while let Some(a) = args.next() {
         match a.as_str() {
             "--group" => {

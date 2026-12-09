@@ -85,12 +85,12 @@ fn paused() -> bool {
 }
 
 /// Runs a master-stack plan for window `id`.
-fn run_plan(sway: &mut Sway, (c, stack): master_stack::Plan, id: i64, stay: Option<i64>) {
+fn run_plan(sway: &mut Sway, (c, stack): master_stack::Plan, id: i64) {
     sway.run(&c);
     // a tab group or split as the stack: wrapped above, now moved into
     if let Some(stack) = stack {
         let root = sway.tree();
-        let c = master_stack::finish(&root, stack, id, stay);
+        let c = master_stack::finish(&root, stack, id);
         drop(root);
         trim();
         if let Some(c) = c {
@@ -109,8 +109,6 @@ pub fn run(cfg: &Config) {
     let mut events = Sway::connect(NAME).subscribe(events);
     // a split was chosen by hand: the next window opens where sway puts it
     let mut chosen = false;
-    // the window with focus, as last reported (before a new one takes it)
-    let mut focus = None;
 
     // read events as they come: everything here is quick, and sway drops
     // a client that falls far behind
@@ -129,7 +127,6 @@ pub fn run(cfg: &Config) {
         if ev.change == "focus" {
             // the split chosen was for the window that had focus
             chosen = false;
-            focus = Some(ev.container.id);
         }
         if ev.change == "close" && cfg.master_stack {
             let root = sway.tree();
@@ -157,7 +154,7 @@ pub fn run(cfg: &Config) {
                 }
             } else if ev.container.kind == "con" {
                 // taken off floating: placed like a new window
-                master_stack::command(&root, ev.container.id, dwindle, None)
+                master_stack::command(&root, ev.container.id, dwindle)
             } else if dwindle {
                 master_stack::rebalance(&root).map(|c| (c, None))
             } else {
@@ -167,7 +164,7 @@ pub fn run(cfg: &Config) {
             drop(root);
             trim();
             if let Some(plan) = plan {
-                run_plan(&mut sway, plan, ev.container.id, None);
+                run_plan(&mut sway, plan, ev.container.id);
             }
             continue;
         }
@@ -184,10 +181,7 @@ pub fn run(cfg: &Config) {
         let root = sway.tree();
         let found = placed(&root, w.id);
         let tgt = g.and_then(|g| target(cfg, &root, w.id, g).map(|t| (g, t)));
-        // master and stack: focus stays where it was; dwindle: on the new one
-        let dwindle = master_stack::dwindle_mode();
-        let stay = if dwindle { None } else { focus };
-        let beside = if tgt.is_none() && cfg.master_stack && !leave { master_stack::command(&root, w.id, dwindle, stay) } else { None };
+        let beside = if tgt.is_none() && cfg.master_stack && !leave { master_stack::command(&root, w.id, master_stack::dwindle_mode()) } else { None };
         drop(root);
         trim();
         let Some((tiled, focused)) = found else { continue }; // already closed
@@ -197,7 +191,7 @@ pub fn run(cfg: &Config) {
         let Some((g, (t, grouped))) = tgt else {
             // not one app-group takes
             if let Some(plan) = beside {
-                run_plan(&mut sway, plan, w.id, stay);
+                run_plan(&mut sway, plan, w.id);
             }
             continue;
         };

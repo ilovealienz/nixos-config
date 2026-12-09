@@ -53,6 +53,8 @@ let
       (k [ "Super" "Alt" "V" ] "Popout window" "small, bottom-right, on every workspace; again: back to the corner, then back to tiling")
       (k [ "Super" "S" ] "Split direction" "next window opens beside or below")
       (k [ "Super" "T" ] "Toggle split layout" "")
+      (k [ "Super" "Ctrl" "K" ] "Make master" "focused window swaps with the master (the master: with the next)")
+      (k [ "Super" "Ctrl" "J" ] "Rotate windows" "each moves one place on, the master to the end")
       (k [ "Super" "Shift" "Tab" ] "Window picker" "every window, grouped by workspace")
     ]; }
     { name = "Focus, move, resize"; note = "vim keys"; items = [

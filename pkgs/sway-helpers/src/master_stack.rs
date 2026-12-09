@@ -186,25 +186,11 @@ fn dwindle(parent: &Node, id: i64) -> Option<Result<String, i64>> {
     Some(Ok(format!("[con_id={}] {split}; {}", from.id, after(from.id, id))))
 }
 
-/// Focus back on `stay` (the window focused before `id` opened), if `id` took
-/// focus from it on the same workspace.
-fn stay_on(ws: &Node, id: i64, stay: Option<i64>) -> Option<String> {
-    let p = stay.filter(|&p| p != id)?;
-    let (mut here, mut took) = (false, false);
-    ws.each(&mut |n| {
-        here |= n.id == p;
-        took |= n.id == id && n.focused;
-    });
-    (here && took).then(|| format!("[con_id={p}] focus"))
-}
-
 /// The sway commands that move new (or no longer floating) tiled window `id`
-/// into place. `stay`: the window to keep focus on (master and stack layout
-/// with a new window), None to keep it where it is.
-pub fn command(root: &Node, id: i64, dwindle_mode: bool, stay: Option<i64>) -> Option<Plan> {
+/// into place.
+pub fn command(root: &Node, id: i64, dwindle_mode: bool) -> Option<Plan> {
     let ws = workspace_of(root, id)?;
     let parent = parent_of(ws, id)?;
-    let stay = stay_on(ws, id, stay);
     let step = (|| if dwindle_mode {
         dwindle(parent, id)
     } else if ws.layout == "splith" && ws.nodes.len() == 1 && parent.id == ws.nodes[0].id && parent.layout == "splitv" {
@@ -229,20 +215,19 @@ pub fn command(root: &Node, id: i64, dwindle_mode: bool, stay: Option<i64>) -> O
     match step {
         // a move can hand focus to a neighbour: put it back where it was
         Some(Ok(mut c)) => {
-            if let Some(f) = stay.or_else(|| refocus(root)) {
+            if let Some(f) = refocus(root) {
                 c += &format!("; {f}");
             }
             Some((c, None))
         }
         Some(Err(stack)) => Some((format!("[con_id={stack}] splitv"), Some(stack))),
-        // not moved: only the focus kept
-        None => stay.map(|f| (f, None)),
+        None => None,
     }
 }
 
 /// The second half of a plan: `stack` has been wrapped in a vertical
-/// container, and `id` goes to its bottom. `stay` as for `command`.
-pub fn finish(root: &Node, stack: i64, id: i64, stay: Option<i64>) -> Option<String> {
+/// container, and `id` goes to its bottom.
+pub fn finish(root: &Node, stack: i64, id: i64) -> Option<String> {
     let w = parent_of(root, stack)?;
     if w.kind != "con" || w.layout != "splitv" || w.nodes.len() != 1 {
         return None;
@@ -251,8 +236,7 @@ pub fn finish(root: &Node, stack: i64, id: i64, stay: Option<i64>) -> Option<Str
     if let Some(p) = parent_of(root, id) {
         c += &unwrap_left(p, id);
     }
-    let stay = workspace_of(root, id).and_then(|ws| stay_on(ws, id, stay));
-    if let Some(f) = stay.or_else(|| refocus(root)) {
+    if let Some(f) = refocus(root) {
         c += &format!("; {f}");
     }
     Some(c)
@@ -266,6 +250,69 @@ fn visible_workspaces(root: &Node) -> Vec<&Node> {
         .filter(|o| o.kind == "output" && !o.current.is_empty())
         .filter_map(|o| o.nodes.iter().find(|w| w.kind == "workspace" && w.name == o.current))
         .collect()
+}
+
+// ── Super+Ctrl+k / Super+Ctrl+j: run as `sway-helpers master` / `rotate` ──
+
+/// The windows of workspace `ws` in order (the master first), a tab group
+/// counting as one.
+fn units(n: &Node, out: &mut Vec<i64>) {
+    for c in &n.nodes {
+        if c.nodes.is_empty() || c.layout == "tabbed" || c.layout == "stacked" {
+            out.push(c.id);
+        } else {
+            units(c, out);
+        }
+    }
+}
+
+/// The focused tiled window's workspace, its windows in order, and which of
+/// them has focus.
+fn focused_units(root: &Node) -> Option<(Vec<i64>, usize)> {
+    let mut focus = None;
+    root.each(&mut |n| {
+        if n.focused && n.kind == "con" {
+            focus = Some(n.id);
+        }
+    });
+    let focus = focus?;
+    let ws = workspace_of(root, focus)?;
+    let mut list = Vec::new();
+    units(ws, &mut list);
+    let at = list.iter().position(|&u| contains_id(ws, u, focus))?;
+    Some((list, at))
+}
+
+/// Whether unit `u` (somewhere in `ws`) is or holds window `id`.
+fn contains_id(ws: &Node, u: i64, id: i64) -> bool {
+    fn find(n: &Node, u: i64) -> Option<&Node> {
+        if n.id == u {
+            return Some(n);
+        }
+        n.nodes.iter().find_map(|c| find(c, u))
+    }
+    find(ws, u).is_some_and(|n| contains(n, id))
+}
+
+/// The focused window becomes the master (swapped with it); the master
+/// focused: swapped with the next window. Focus stays on the window.
+pub fn make_master(root: &Node) -> Option<String> {
+    let (list, at) = focused_units(root)?;
+    let other = if at == 0 { *list.get(1)? } else { list[0] };
+    Some(format!("[con_id={}] swap container with con_id {other}", list[at]))
+}
+
+/// Every window moves one place on: the master to the end, the next one up
+/// to master. Focus stays on the window it was on.
+pub fn rotate(root: &Node) -> Option<String> {
+    let (list, _) = focused_units(root)?;
+    if list.len() < 2 {
+        return None;
+    }
+    let first = list[0];
+    let mut c: Vec<String> = list[1..].iter().map(|u| format!("[con_id={first}] swap container with con_id {u}")).collect();
+    c.extend(refocus(root));
+    Some(c.join("; "))
 }
 
 /// A split (or workspace) left holding only a stack of two or more: its
@@ -387,7 +434,7 @@ mod tests {
     #[test]
     fn normal_mode_windows() {
         let f = |c: &str| Some((c.to_string(), None));
-        let cmd = |t: &Node, id: i64| command(t, id, false, None);
+        let cmd = |t: &Node, id: i64| command(t, id, false);
         // first and second: left as they open
         assert_eq!(cmd(&ws("splith", &focused(10)), 10), None);
         assert_eq!(cmd(&ws("splith", &format!("{},{}", win(10), focused(11))), 11), None);
@@ -425,21 +472,12 @@ mod tests {
         // opened without focus: the focus goes back to what had it
         let t = ws("splith", &format!("{},{},{}", focused(10), win(12), win(11)));
         assert_eq!(cmd(&t, 12), f(&format!("[con_id=11] splitv; {}; [con_id=10] focus", mv(11, 12))));
-        // focus kept on the window that had it
-        let t = ws("splith", &format!("{},{},{}", win(10), focused(12), win(11)));
-        assert_eq!(command(&t, 12, false, Some(10)), f(&format!("[con_id=11] splitv; {}; [con_id=10] focus", mv(11, 12))));
-        let t = ws("splith", &format!("{},{}", win(10), focused(11)));
-        assert_eq!(command(&t, 11, false, Some(10)), f("[con_id=10] focus"));
-        // not when it's on another workspace, or when the new one didn't take focus
-        assert_eq!(command(&t, 11, false, Some(99)), None);
-        let t = ws("splith", &format!("{},{}", focused(10), win(11)));
-        assert_eq!(command(&t, 11, false, Some(10)), None);
     }
 
     #[test]
     fn dwindle_windows() {
         let f = |c: &str| Some((c.to_string(), None));
-        let cmd = |t: &Node, id: i64| command(t, id, true, None);
+        let cmd = |t: &Node, id: i64| command(t, id, true);
         // first, and the second beside it: left as they open
         assert_eq!(cmd(&ws("splith", &focused(10)), 10), None);
         assert_eq!(cmd(&ws("splith", &format!("{},{}", sized(10, 960, 1055), focused(11))), 11), None);
@@ -481,17 +519,37 @@ mod tests {
     }
 
     #[test]
+    fn master_and_rotate() {
+        // master | stack of two, the bottom of the stack focused
+        let t = ws("splith", &format!("{},{}", win(10), con(20, "splitv", &[win(11), focused(12)])));
+        assert_eq!(make_master(&t).as_deref(), Some("[con_id=12] swap container with con_id 10"));
+        assert_eq!(
+            rotate(&t).as_deref(),
+            Some("[con_id=10] swap container with con_id 11; [con_id=10] swap container with con_id 12; [con_id=12] focus")
+        );
+        // the master focused: swapped with the next
+        let t = ws("splith", &format!("{},{}", focused(10), con(20, "splitv", &[win(11), win(12)])));
+        assert_eq!(make_master(&t).as_deref(), Some("[con_id=10] swap container with con_id 11"));
+        // a tab group moves as one
+        let t = ws("splith", &format!("{},{}", win(10), con(20, "tabbed", &[win(11), focused(12)])));
+        assert_eq!(make_master(&t).as_deref(), Some("[con_id=20] swap container with con_id 10"));
+        // one window, or nothing tiled focused: nothing
+        assert_eq!(make_master(&ws("splith", &focused(10))), None);
+        assert_eq!(rotate(&ws("splith", &focused(10))), None);
+        assert_eq!(make_master(&ws("splith", &win(10))), None);
+    }
+
+    #[test]
     fn finish_wrapped() {
         // the tab group 20 wrapped in 30: the new window goes in at the bottom
         let t = ws("splith", &format!("{},{},{}", win(10), focused(13), con(30, "splitv", &[con(20, "tabbed", &[win(11), win(12)])])));
-        assert_eq!(finish(&t, 20, 13, None), Some(format!("{}; [con_id=13] focus", mv(30, 13))));
-        assert_eq!(finish(&t, 20, 13, Some(10)), Some(format!("{}; [con_id=10] focus", mv(30, 13))));
+        assert_eq!(finish(&t, 20, 13), Some(format!("{}; [con_id=13] focus", mv(30, 13))));
         // moved out of a column of two: the one left unwrapped
         let t = ws("splith", &format!("{},{},{}", win(10), con(21, "splitv", &[win(14), focused(13)]), con(30, "splitv", &[con(20, "tabbed", &[win(11), win(12)])])));
-        assert_eq!(finish(&t, 20, 13, None), Some(format!("{}; [con_id=14] split none; [con_id=13] focus", mv(30, 13))));
+        assert_eq!(finish(&t, 20, 13), Some(format!("{}; [con_id=14] split none; [con_id=13] focus", mv(30, 13))));
         // not wrapped after all: nothing
         let t = ws("splith", &format!("{},{},{}", win(10), focused(13), con(20, "tabbed", &[win(11), win(12)])));
-        assert_eq!(finish(&t, 20, 13, None), None);
+        assert_eq!(finish(&t, 20, 13), None);
     }
 
     #[test]
