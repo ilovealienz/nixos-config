@@ -34,21 +34,9 @@
         ];
       };
   in {
-    nixosConfigurations = {
-      pc = mkHost {
-        hostname = "pc";
-        extraModules = [ ./hosts/pc.nix ];
-      };
-
-      laptop = mkHost {
-        hostname = "laptop";
-        extraModules = [ ./hosts/laptop.nix ];
-      };
-
-      x1carbon = mkHost {
-        hostname = "x1carbon";
-        extraModules = [ ./hosts/x1carbon.nix ];
-      };
-    };
+    # every folder in hosts/ is a host, named after its folder
+    nixosConfigurations = builtins.mapAttrs
+      (hostname: _: mkHost { inherit hostname; extraModules = [ ./hosts/${hostname} ]; })
+      (nixpkgs.lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./hosts));
   };
 }

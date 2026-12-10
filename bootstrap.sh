@@ -149,8 +149,8 @@ EOF
 
   # pick a host from what's actually in the repo
   local hosts=()
-  mapfile -t hosts < <(find "$NIXOS_DIR/hosts" -maxdepth 1 -name '*.nix' -printf '%f\n' 2>/dev/null | sed 's/\.nix$//' | sort)
-  [ ${#hosts[@]} -eq 0 ] && { err "no host files in $NIXOS_DIR/hosts"; return 1; }
+  mapfile -t hosts < <(find "$NIXOS_DIR/hosts" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort)
+  [ ${#hosts[@]} -eq 0 ] && { err "no host folders in $NIXOS_DIR/hosts"; return 1; }
   echo
   say "which machine is this?"
   local HOST
@@ -391,7 +391,7 @@ ${B}─────────────────────────�
 
  ${C}check your displays${X}   modes are hardcoded per host
      swaymsg -t get_outputs
-   fix desktop/monitors/<host>.nix if they don't match
+   fix hosts/<host>/monitors.nix if they don't match
 
  ${C}install log${X}   $LOG
 

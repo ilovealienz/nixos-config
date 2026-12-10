@@ -11,9 +11,9 @@
 //! right or below. After a close or float, each split of two turns to fit
 //! its space again.
 //!
-//! In both, a window taken off floating is placed like a new one, and a
-//! binding with "split" lets the next window open where sway puts it. Runs
-//! in app-group's thread.
+//! In both, a window taken off floating or sent from another workspace is
+//! placed like a new one, and a binding with "split" lets the next window
+//! open where sway puts it. Runs in app-group's thread.
 
 use crate::json::Node;
 use crate::state_file;
@@ -47,6 +47,15 @@ fn parent_of(n: &Node, id: i64) -> Option<&Node> {
 /// Whether the binding's command chooses a split by hand.
 pub fn chooses_split(command: &str) -> bool {
     !command.trim_start().starts_with("exec") && command.contains("split")
+}
+
+/// Whether the binding's command sends a window to another workspace or
+/// output ("move container to workspace 1", not "move workspace to ...").
+pub fn sends_away(command: &str) -> bool {
+    command.split([';', ',']).any(|part| {
+        let w: Vec<&str> = part.split_whitespace().collect();
+        w.first() == Some(&"move") && w.get(1) != Some(&"workspace") && w.iter().any(|x| *x == "workspace" || *x == "output")
+    })
 }
 
 /// The command that focuses what has focus now: a window, or an empty
@@ -168,10 +177,19 @@ fn split_for(w: i32, h: i32) -> &'static str {
 }
 
 /// Placing `id` in the dwindle layout: the window it opened from (sway puts
-/// it right after that one) gets its space split.
+/// it right after that one) gets its space split. Sent from another
+/// workspace, it lands after the last column: the last window in that gets
+/// split.
 fn dwindle(parent: &Node, id: i64) -> Option<Result<String, i64>> {
     let i = parent.nodes.iter().position(|n| n.id == id)?;
-    let from = parent.nodes.get(i.checked_sub(1)?).filter(|n| n.nodes.is_empty())?;
+    let before = parent.nodes.get(i.checked_sub(1)?)?;
+    let mut from = before;
+    while !from.nodes.is_empty() {
+        if from.layout != "splith" && from.layout != "splitv" {
+            return None; // tab groups are left alone
+        }
+        from = from.nodes.last()?;
+    }
     // its size before: sway gave the new one an even share, taken from all
     let n = parent.nodes.len() as i32;
     let (w, h) = match parent.layout.as_str() {
@@ -180,7 +198,7 @@ fn dwindle(parent: &Node, id: i64) -> Option<Result<String, i64>> {
         _ => return None, // tab groups are left alone
     };
     let split = split_for(w, h);
-    if n == 2 && parent.layout == split {
+    if n == 2 && parent.layout == split && from.id == before.id {
         return None; // already split that way
     }
     Some(Ok(format!("[con_id={}] {split}; {}", from.id, after(from.id, id))))
@@ -490,11 +508,31 @@ mod tests {
         // two in a split already the right way: left alone
         let t = ws("splith", &format!("{},{}", sized(10, 960, 1055), con(20, "splitv", &[sized(11, 960, 527), focused(12)])));
         assert_eq!(cmd(&t, 12), None);
-        // in a tab group, or opened from a container: left alone
+        // in a tab group: left alone
         let t = ws("splith", &format!("{},{}", win(10), con(20, "tabbed", &[win(11), focused(12)])));
         assert_eq!(cmd(&t, 12), None);
-        let t = ws("splith", &format!("{},{},{}", win(10), con(20, "splitv", &[win(11), win(12)]), focused(13)));
+        // sent from another workspace, after a column (640 wide of three, so
+        // 960x527 before): the last window in it is split side by side
+        let t = ws("splith", &format!("{},{},{}", sized(10, 640, 1055), sized_con(20, "splitv", 640, 1055, &[sized(11, 640, 527), sized(12, 640, 527)]), win(13)));
+        assert_eq!(cmd(&t, 13), f(&format!("[con_id=12] splith; {}", mv(12, 13))));
+        // after a tab group: left alone
+        let t = ws("splith", &format!("{},{},{}", win(10), con(20, "tabbed", &[win(11), win(12)]), win(13)));
         assert_eq!(cmd(&t, 13), None);
+    }
+
+    #[test]
+    fn sent_away() {
+        assert!(sends_away("move container to workspace number 1"));
+        assert!(sends_away("move to workspace 3"));
+        assert!(sends_away("move container to output left, focus output left"));
+        assert!(!sends_away("move workspace to output left"));
+        assert!(!sends_away("move left"));
+        assert!(!sends_away("workspace number 1"));
+        // the normal layout puts a window sent over at the bottom of the stack
+        let t = ws("splith", &format!("{},{},{}", win(10), con(20, "splitv", &[win(11), win(12)]), win(13)));
+        assert_eq!(command(&t, 13, false), Some((mv(20, 13), None)));
+        // beside a lone master: left as it lands
+        assert_eq!(command(&ws("splith", &format!("{},{}", win(10), win(13))), 13, false), None);
     }
 
     #[test]

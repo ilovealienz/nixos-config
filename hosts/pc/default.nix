@@ -1,9 +1,9 @@
 { config, pkgs, lib, ... }:
 
 {
-  imports = [ ../programs/virt.nix ];
+  imports = [ ../../hardware/amd.nix ../../programs/virt.nix ];
 
-  home-manager.users.pc.imports = [ ../desktop/monitors/pc.nix ];
+  home-manager.users.pc.imports = [ ./monitors.nix ];
 
   # second boot entry on the newest kernel
   specialisation.latest-kernel.configuration = {

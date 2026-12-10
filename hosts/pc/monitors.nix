@@ -1,4 +1,4 @@
-# imported by hosts/pc.nix
+# imported by hosts/pc/default.nix
 { ... }:
 {
   wayland.windowManager.sway = {

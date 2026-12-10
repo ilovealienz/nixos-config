@@ -99,6 +99,26 @@ fn run_plan(sway: &mut Sway, (c, stack): master_stack::Plan, id: i64) {
     }
 }
 
+/// Window `id` was sent to another workspace: placed there like a new one,
+/// then the workspace it left tidied as after a close.
+fn sent_away(sway: &mut Sway, id: i64) {
+    let dwindle = master_stack::dwindle_mode();
+    let root = sway.tree();
+    let plan = master_stack::command(&root, id, dwindle);
+    drop(root);
+    trim();
+    if let Some(plan) = plan {
+        run_plan(sway, plan, id);
+    }
+    let root = sway.tree();
+    let c = if dwindle { master_stack::rebalance(&root) } else { master_stack::promote(&root) };
+    drop(root);
+    trim();
+    if let Some(c) = c {
+        sway.run(&c);
+    }
+}
+
 pub fn run(cfg: &Config) {
     let mut sway = Sway::connect(NAME);
     // marks left behind if this stopped halfway through a move
@@ -109,13 +129,20 @@ pub fn run(cfg: &Config) {
     let mut events = Sway::connect(NAME).subscribe(events);
     // a split was chosen by hand: the next window opens where sway puts it
     let mut chosen = false;
+    // the window last moved: sway sends the binding that moved it afterwards
+    let mut moved = None;
 
     // read events as they come: everything here is quick, and sway drops
     // a client that falls far behind
     while let Some((typ, body)) = events.next() {
         if typ == BINDING_EVENT {
-            if binding_command(&body).is_some_and(|c| master_stack::chooses_split(&c)) {
+            let command = binding_command(&body);
+            drop(body);
+            if command.as_deref().is_some_and(master_stack::chooses_split) {
                 chosen = true;
+            }
+            if let Some(id) = moved.take().filter(|_| command.as_deref().is_some_and(master_stack::sends_away)) {
+                sent_away(&mut sway, id);
             }
             continue;
         }
@@ -127,6 +154,10 @@ pub fn run(cfg: &Config) {
         if ev.change == "focus" {
             // the split chosen was for the window that had focus
             chosen = false;
+        }
+        if ev.change == "move" && cfg.master_stack {
+            moved = Some(ev.container.id);
+            continue;
         }
         if ev.change == "close" && cfg.master_stack {
             let root = sway.tree();

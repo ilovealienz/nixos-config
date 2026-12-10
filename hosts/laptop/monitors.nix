@@ -1,4 +1,4 @@
-# imported by hosts/laptop.nix
+# imported by hosts/laptop/default.nix
 { ... }:
 {
   wayland.windowManager.sway.config.output = {

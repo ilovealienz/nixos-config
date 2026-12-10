@@ -1,4 +1,4 @@
-# imported by hosts/x1carbon.nix
+# imported by hosts/x1carbon/default.nix
 { ... }:
 {
   wayland.windowManager.sway.config.output = {

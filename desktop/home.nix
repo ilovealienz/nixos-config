@@ -1,7 +1,7 @@
 { ... }:
 {
   imports = [
-    # sway, then its tools; monitors come from hosts/<host>.nix
+    # sway, then its tools; monitors come from hosts/<host>/monitors.nix
     ./sway.nix
     ./menus.nix
     ./wallpaper.nix
