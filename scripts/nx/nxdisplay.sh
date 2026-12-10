@@ -1,5 +1,5 @@
 # nxdisplay: arrange displays for this session only (nwg-displays); its
-# layout file goes to the runtime dir, so monitors/*.nix stays the source
+# layout file goes to the runtime dir, so hosts/<host>/monitors.nix stays the source
 [ -n "${SWAYSOCK:-}" ] || { echo "nxdisplay: needs a sway session" >&2; exit 1; }
 out="${XDG_RUNTIME_DIR:-/tmp}/nwg-displays-outputs"
 

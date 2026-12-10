@@ -38,11 +38,11 @@ rgit() {
   nix-shell -p git --run "git -c safe.directory='$NIXOS_DIR' -C '$NIXOS_DIR' $*"
 }
 
-# every file staged, so the flake sees them, and the hardware config too
-# (git-ignored, never committed)
+# every file staged, so the flake sees them, and the generic host's
+# hardware config too (git-ignored, never committed)
 stage() {
   rgit add -A 2>/dev/null || true
-  rgit add -f hardware-configuration.nix 2>/dev/null || true
+  rgit add -f hosts/generic/hardware-configuration.nix 2>/dev/null || true
 }
 
 # online, and GitHub and the Nix cache reachable (no curl on a fresh install)
@@ -143,8 +143,8 @@ EOF
   echo
   say "config at: $(rgit log -1 --format="'%h %s (%cr)'" 2>/dev/null)"
   local changed
-  # (not the hardware config or local theme: staged, never committed)
-  changed=$(rgit status --porcelain 2>/dev/null | grep -vcE '(hardware-configuration\.nix|local-theme\.json)$')
+  # (not the generic host's hardware config or local theme: staged, never committed)
+  changed=$(rgit status --porcelain 2>/dev/null | grep -vcE '(hosts/generic/hardware-configuration\.nix|local-theme\.json)$')
   [ "$changed" -gt 0 ] && echo "   plus uncommitted changes (files: $changed)"
 
   # pick a host from what's actually in the repo

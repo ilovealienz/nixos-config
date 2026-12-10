@@ -13,15 +13,13 @@ elif [ -e "$dst" ]; then
   sudo rm -f "$dst"
 fi
 
-# the hardware config at the top (until it's moved into hosts/<name>/):
-# likewise staged, never committed
-if [ -e "$nixos/hardware-configuration.nix" ]; then
-  sudo git -C "$nixos" add -f hardware-configuration.nix
+# the generic host's hardware config: likewise staged, never committed
+if [ -e "$nixos/hosts/generic/hardware-configuration.nix" ]; then
+  sudo git -C "$nixos" add -f hosts/generic/hardware-configuration.nix
 fi
 # without one the flake sees, this machine would build against the eval stub
 hw="hosts/$(hostname)/hardware-configuration.nix"
-seen() { git -C "$nixos" ls-files --error-unmatch "$1" >/dev/null 2>&1; }
-if ! seen "$hw" && ! seen hardware-configuration.nix; then
+if ! git -C "$nixos" ls-files --error-unmatch "$hw" >/dev/null 2>&1; then
   echo "nxrebuild: git doesn't see $nixos/$hw (git add it)" >&2
   exit 1
 fi

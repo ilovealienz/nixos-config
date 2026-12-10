@@ -4,6 +4,8 @@
     enable = true;
     wrapperFeatures.gtk = true;
     extraPackages = [ ];        # no default foot/dmenu
+    # only stops sway's warning bar on NVIDIA; nothing on AMD or Intel
+    extraOptions = [ "--unsupported-gpu" ];
   };
   programs.dconf.enable = true;
 

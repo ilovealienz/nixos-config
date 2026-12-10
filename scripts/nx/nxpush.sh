@@ -1,7 +1,7 @@
 # nxpush [--no-check] [message]: check every host, commit and push
-# (never hardware-configuration.nix or local-theme.json)
+# (never the generic host's hardware config or local-theme.json)
 g=(sudo -E git -C /etc/nixos)
-skip=(-- . ':(exclude)hardware-configuration.nix' ':(exclude)local-theme.json')
+skip=(-- . ':(exclude)hosts/generic/hardware-configuration.nix' ':(exclude)local-theme.json')
 check=1
 if [ "${1:-}" = --no-check ]; then check=0; shift; fi
 
