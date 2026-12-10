@@ -16,27 +16,40 @@ if [ "${#hosts[@]}" -eq 0 ]; then
   exit 1
 fi
 
-# all hosts in parallel
+# as many hosts at once as free memory allows (each takes up to ~1.5 GB)
+jobs=$(awk '/^MemAvailable:/ { print int($2 / 1500000) }' /proc/meminfo)
+[ "${jobs:-0}" -ge 1 ] || jobs=1
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+running=0
 for h in "${hosts[@]}"; do
+  if [ "$running" -ge "$jobs" ]; then
+    wait -n || true
+    running=$((running - 1))
+  fi
   (
     rc=0
     nix eval --raw "$flake#nixosConfigurations.$h.config.system.build.toplevel.drvPath" \
       >/dev/null 2>"$tmp/$h.err" || rc=$?
     echo "$rc" >"$tmp/$h.rc"
   ) &
+  running=$((running + 1))
 done
 wait
 
 fail=0
 for h in "${hosts[@]}"; do
+  # what nix said besides its dirty-tree and busy-cache notes: the error,
+  # or warnings
+  said=$({ grep -Ev "^warning: Git tree|^error \(ignored\): SQLite database .* is busy" "$tmp/$h.err" || true; } |
+    tail -20 | sed 's/^/  /')
   if [ "$(cat "$tmp/$h.rc")" = 0 ]; then
     echo "✓ $h"
   else
     echo "✗ $h"
-    { grep -v "^warning: Git tree" "$tmp/$h.err" || true; } | tail -20 | sed 's/^/  /'
     fail=1
   fi
+  if [ -n "$said" ]; then printf '%s\n' "$said"; fi
 done
 exit "$fail"

@@ -137,7 +137,7 @@ let
       (k [ "nxupdate" ] "Update flake inputs, rebuild, then flatpaks" "a bar block shows once it's 2 weeks old")
       (k [ "nxpull" ] "Pull the config from GitHub, then rebuild" "drops an unpushed local flake.lock first")
       (k [ "nxpush" ] "Check, commit and push" "nxpush \"message\" (default: update); never commits the generic host's hardware config")
-      (k [ "nxcheck" ] "Check every host still builds" "evaluates every host without building")
+      (k [ "nxcheck" ] "Check every host still builds" "evaluates every host without building; shows warnings too")
       (k [ "nxclean" ] "Clean old generations, keep 3" "")
       (k [ "nxcache" ] "Upload pc's own builds to the cache" "nxpush does it on pc; the other hosts download them")
       (k [ "nxnewhost <name>" ] "Make a generic machine a host of its own" "--dry shows what it finds; --import <file> adds one sent from a machine without GitHub")

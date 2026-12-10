@@ -48,7 +48,7 @@ in
     (nx "nxupdate" [ procps jq ])
     (nx "nxpull" [ ])
     (nx "nxpush" [ ])
-    (nx "nxcheck" [ coreutils gnused gnugrep ])
+    (nx "nxcheck" [ coreutils gnused gnugrep gawk ])
     nxedit
     nxgs
     (nx "nxsearch" [ nix-search-tv fzf gnused ])
