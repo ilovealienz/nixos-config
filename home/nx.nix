@@ -60,6 +60,7 @@ in
     (nx "nxclean" [ ])
     (nx "nxcache" [ ])
     (nx "nxdisplay" [ nwg-displays util-linux jq ])
+    (nx "nxnewhost" [ pciutils util-linux jq gnutar gzip gawk gnused gnugrep coreutils ])
     # temporary: slow boot debugging
     (nx "nxdebug" [ procps diffutils less ])
   ];

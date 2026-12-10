@@ -140,6 +140,7 @@ let
       (k [ "nxcheck" ] "Check every host still builds" "evaluates every host without building")
       (k [ "nxclean" ] "Clean old generations, keep 3" "")
       (k [ "nxcache" ] "Upload pc's own builds to the cache" "nxpush does it on pc; the other hosts download them")
+      (k [ "nxnewhost <name>" ] "Make a generic machine a host of its own" "--dry shows what it finds; --import <file> adds one sent from a machine without GitHub")
       (k [ "nxdisplay" ] "Arrange displays" "nwg-displays, this session only; keep a layout in hosts/<host>/monitors.nix")
       (k [ "nxdebug slow|fast|diff" ] "Save boot state, then compare" "temporary: run on a slow boot, then a normal one")
       (k [ "nxedit" ] "Browse and edit the config" "type to filter · Enter edit · ^R rebuild · ^A stage · ^D diff · Tab tree/list")

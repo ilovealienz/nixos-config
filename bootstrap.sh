@@ -389,6 +389,9 @@ ${B}─────────────────────────�
      flatpak install flathub <app id>
    Photocraft isn't on Flathub: 3 in the menu installs or updates it
 
+ ${C}installed as generic${X}   make this machine a host of its own
+     nxnewhost <name>          after arranging the screens (nxdisplay)
+
  ${C}check your displays${X}   modes are hardcoded per host
      swaymsg -t get_outputs
    fix hosts/<host>/monitors.nix if they don't match
