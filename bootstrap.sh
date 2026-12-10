@@ -13,7 +13,10 @@ LOG="/var/log/nixos-bootstrap.log"
 # installed from Flathub on a new machine, also named in the main menu
 # (more later: flatpak install flathub <id>)
 FLATPAKS=(org.vinegarhq.Sober com.usebottles.bottles io.github.kolunmi.Bazaar com.spotify.Client dev.vencord.Vesktop
-  io.gitlab.librewolf-community com.brave.Browser org.prismlauncher.PrismLauncher)
+  io.gitlab.librewolf-community com.brave.Browser org.prismlauncher.PrismLauncher com.protonvpn.www
+  net.davidotek.pupgui2)
+# not on Flathub: the latest .flatpak from its GitHub releases
+PHOTOCRAFT_REPO=storytold/photocraft
 
 # flakes are off on a fresh install
 export NIX_CONFIG="experimental-features = nix-command flakes"
@@ -248,6 +251,27 @@ flatpaks() {
   else
     err "not all installed: 3) flatpaks in the menu to try again"
   fi
+  photocraft
+}
+
+# Photocraft's latest x86_64 .flatpak (it updates itself only through
+# this, not flatpak update)
+photocraft() {
+  local fp=/run/current-system/sw/bin/flatpak curl=/run/current-system/sw/bin/curl url tmp
+  url=$("$curl" -sfL "https://api.github.com/repos/$PHOTOCRAFT_REPO/releases/latest" \
+    | grep -o '"browser_download_url": *"[^"]*-linux-x86_64\.flatpak"' | head -n1 | cut -d'"' -f4)
+  if [ -z "$url" ]; then
+    warn "couldn't find Photocraft's latest .flatpak: 3) flatpaks in the menu to try again"
+    return 1
+  fi
+  tmp=$(mktemp --suffix=.flatpak)
+  if "$curl" -fL --retry 2 -o "$tmp" "$url" \
+      && "$fp" install --system --noninteractive --bundle "$tmp"; then
+    ok "installed Photocraft ($(basename "$url"))"
+  else
+    err "Photocraft didn't install: 3) flatpaks in the menu to try again"
+  fi
+  rm -f "$tmp"
 }
 
 # ─────────────────────────────────────────────────────────────────────
@@ -349,7 +373,7 @@ ${B}nixos-config${X}   $(hostname)
 
   1) install       ${Y}(fresh machine, or carry on after a failed build)${X}
   2) repair
-  3) flatpaks      ${Y}(Flathub, Sober, Bottles, Bazaar, Spotify)${X}
+  3) flatpaks      ${Y}(Flathub apps, browsers, Vesktop, Prism, Photocraft)${X}
   4) post-install notes
   q) quit
 MENU
