@@ -2,7 +2,6 @@
 
 {
   imports = [
-    ./hardware-configuration.nix
     ./hardware/graphics.nix
     ./hardware/audio.nix
     ./hardware/bluetooth.nix

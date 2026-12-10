@@ -159,7 +159,7 @@ EOF
   [ -n "${HOST:-}" ] || return 1
 
   say "generating hardware config..."
-  nixos-generate-config --show-hardware-config > "$NIXOS_DIR/hardware-configuration.nix"
+  nixos-generate-config --show-hardware-config > "$NIXOS_DIR/hosts/$HOST/hardware-configuration.nix"
 
   say "staging files (untracked files are invisible to the flake)..."
   chown -R "$USER_NAME":users "$NIXOS_DIR" 2>/dev/null || true

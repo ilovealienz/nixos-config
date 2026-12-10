@@ -1,7 +1,7 @@
 { config, pkgs, lib, ... }:
 
 {
-  imports = [ ../../hardware/amd.nix ../../programs/virt.nix ];
+  imports = [ (import ../../hardware/find-config.nix ./.) ../../hardware/amd.nix ../../programs/virt.nix ];
 
   home-manager.users.pc.imports = [ ./monitors.nix ];
 

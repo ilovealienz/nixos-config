@@ -13,8 +13,18 @@ elif [ -e "$dst" ]; then
   sudo rm -f "$dst"
 fi
 
-# hardware-configuration.nix: likewise staged, never committed
-sudo git -C "$nixos" add -f hardware-configuration.nix
+# the hardware config at the top (until it's moved into hosts/<name>/):
+# likewise staged, never committed
+if [ -e "$nixos/hardware-configuration.nix" ]; then
+  sudo git -C "$nixos" add -f hardware-configuration.nix
+fi
+# without one the flake sees, this machine would build against the eval stub
+hw="hosts/$(hostname)/hardware-configuration.nix"
+seen() { git -C "$nixos" ls-files --error-unmatch "$1" >/dev/null 2>&1; }
+if ! seen "$hw" && ! seen hardware-configuration.nix; then
+  echo "nxrebuild: git doesn't see $nixos/$hw (git add it)" >&2
+  exit 1
+fi
 # files written with sudo (git, patches) back to you, so they can be edited
 # and nix can write flake.lock changes into .git
 sudo find "$nixos" ! -user "$(id -un)" \
