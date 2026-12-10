@@ -10,8 +10,8 @@ TMP_CLONE="/tmp/nixos-config-clone"
 USER_NAME="pc"
 # what install says and the build's output, kept for after a failed build
 LOG="/var/log/nixos-bootstrap.log"
-# installed from Flathub on a new machine, also named in the main menu
-# (more later: flatpak install flathub <id>)
+# installed from Flathub on a new machine (more later: flatpak install
+# flathub <id>)
 FLATPAKS=(org.vinegarhq.Sober com.usebottles.bottles io.github.kolunmi.Bazaar com.spotify.Client dev.vencord.Vesktop
   io.gitlab.librewolf-community com.brave.Browser org.prismlauncher.PrismLauncher com.protonvpn.www
   net.davidotek.pupgui2)
@@ -56,9 +56,44 @@ online() {
   done
 }
 
+# what the config needs from the machine: NixOS on x86_64, booted with UEFI
+# (systemd-boot), the EFI partition mounted at /boot; warns about space
+preflight() {
+  local free
+  [ -e /etc/NIXOS ] || { err "this isn't NixOS: install NixOS first, then run this"; return 1; }
+  if mountpoint -q /iso 2>/dev/null; then
+    err "this is the NixOS installer: install NixOS to the disk first, boot it, then run this"
+    return 1
+  fi
+  [ "$(uname -m)" = x86_64 ] || { err "the config is for x86_64, this is $(uname -m)"; return 1; }
+  if [ ! -d /sys/firmware/efi ]; then
+    err "booted in legacy BIOS mode: the config uses systemd-boot, which needs UEFI"
+    echo "   turn on UEFI (and off CSM/legacy) in the firmware, reinstall NixOS booted that way"
+    return 1
+  fi
+  if [ "$(findmnt -n -o FSTYPE /boot 2>/dev/null)" != vfat ]; then
+    err "/boot isn't the EFI partition (FAT): systemd-boot installs there"
+    echo "   mount the EFI system partition at /boot (and in hardware-configuration.nix)"
+    return 1
+  fi
+  ok "NixOS, x86_64, UEFI, EFI partition at /boot"
+  # a kernel and initrd per generation (up to 10 kept)
+  free=$(df --output=avail -BM /boot | tail -n1 | tr -dc 0-9)
+  [ "${free:-0}" -lt 200 ] && warn "only ${free}MB free on /boot: the build may fail to install the boot entries"
+  # the first build downloads a lot
+  free=$(df --output=avail -BG /nix | tail -n1 | tr -dc 0-9)
+  [ "${free:-0}" -lt 20 ] && warn "only ${free}GB free for /nix: the first build needs around 20GB"
+  # NixOS's boot loader isn't signed
+  if [ "$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-e8c13b6e5bcd 2>/dev/null | tr -d ' ')" = 1 ]; then
+    warn "Secure Boot is on: turn it off in the firmware, or NixOS won't start"
+  fi
+  return 0
+}
+
 install() {
   log ""
   log "──── install $(date '+%F %T') ────"
+  preflight || return 1
   online || return 1
 
   # an existing checkout: carry on with it (after a failed build), or start
@@ -169,7 +204,7 @@ EOF
   fi
 
   echo
-  say "add Flathub and install ${FLATPAKS[*]}?"
+  say "add Flathub and install ${FLATPAKS[*]}, then Photocraft?"
   read -rp "   [Y/n] " s
   if [[ "$s" =~ ^[Nn] ]]; then
     warn "skipped: 3) flatpaks in the menu later"
@@ -254,8 +289,8 @@ flatpaks() {
   photocraft
 }
 
-# Photocraft's latest x86_64 .flatpak (it updates itself only through
-# this, not flatpak update)
+# Photocraft's latest x86_64 .flatpak; run again, it updates it (flatpak
+# update doesn't)
 photocraft() {
   local fp=/run/current-system/sw/bin/flatpak curl=/run/current-system/sw/bin/curl url tmp
   url=$("$curl" -sfL "https://api.github.com/repos/$PHOTOCRAFT_REPO/releases/latest" \
@@ -266,7 +301,7 @@ photocraft() {
   fi
   tmp=$(mktemp --suffix=.flatpak)
   if "$curl" -fL --retry 2 -o "$tmp" "$url" \
-      && "$fp" install --system --noninteractive --bundle "$tmp"; then
+      && "$fp" install --system --noninteractive --reinstall --bundle "$tmp"; then
     ok "installed Photocraft ($(basename "$url"))"
   else
     err "Photocraft didn't install: 3) flatpaks in the menu to try again"
@@ -352,6 +387,7 @@ ${B}─────────────────────────�
 
  ${C}flatpaks${X}   Flathub is added during install (or 3 in the menu)
      flatpak install flathub <app id>
+   Photocraft isn't on Flathub: 3 in the menu installs or updates it
 
  ${C}check your displays${X}   modes are hardcoded per host
      swaymsg -t get_outputs
