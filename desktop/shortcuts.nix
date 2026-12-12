@@ -65,9 +65,9 @@ let
       (k [ "Super" "Alt" "K/J" ] "Move the window edge up / down" "40px")
     ]; }
     { name = "Tab groups"; note = "one left: back to a split (at once on Super+Q, 10s after moving out)"; items = [
-      (k [ "Super" "G" ] "Group with neighbours" "or turn a group back into a split")
+      (k [ "Super" "G" ] "Group with neighbours" "all as tabs, or split a group back up in the layout")
       (k [ "Super" "Tab" ] "Next tab in the group" "wraps around")
-      (k [ "Super" "Shift" "G" ] "Tabbed / stacked" "")
+      (k [ "Super" "Shift" "G" ] "Group as they are" "stacks and groups kept inside their tab; again: stacked, then back")
       (k [ "Super" "Shift" "Drag" ] "Move the whole group" "drag any window of it; the rest follow when you drop it")
     ]; }
     { name = "Workspaces & monitors"; items = [
@@ -77,7 +77,7 @@ let
     ]; }
     { name = "App placement"; note = "unless turned off in the layout menu (Super+Alt+P)"; items = [
       (k [ "1" ] "LibreWolf, Brave, Firefox" "")
-      (k [ "2" ] "Spotifast, Spotify, Signal, Vesktop" "")
+      (k [ "2" ] "Cider, Spotifast, Spotify, Signal, Vesktop" "")
       (k [ "3" ] "mpv" "")
       (k [ "4" ] "kitty, foot" "")
       (k [ "5" ] "Yazi, Thunar" "")

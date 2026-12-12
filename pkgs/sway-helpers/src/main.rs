@@ -12,7 +12,8 @@
 //!
 //! `sway-helpers master` and `sway-helpers rotate` (Super+Ctrl+k/j) instead
 //! make the focused window the master, or move every window one place on,
-//! and exit.
+//! and exit; `sway-helpers group` (Super+g) groups the focused window with
+//! what's beside it, or splits its group up in the layout in use.
 //!
 //! Usage: sway-helpers [--group NAME=APP,APP...]... [--title-suffix TEXT]
 //!                     [--steam-game STEAM_ID=DISCORD_ID]...
@@ -131,10 +132,14 @@ fn main() {
     };
     let (mut drag, mut group, mut end, mut beside, mut attention, mut steam) = (true, true, true, true, true, true);
     let mut args = std::env::args().skip(1).peekable();
-    if let Some(one) = args.peek().filter(|a| *a == "master" || *a == "rotate").cloned() {
+    if let Some(one) = args.peek().filter(|a| matches!(a.as_str(), "master" | "rotate" | "group")).cloned() {
         let mut sway = ipc::Sway::connect("sway-helpers");
         let root = sway.tree();
-        let c = if one == "master" { master_stack::make_master(&root) } else { master_stack::rotate(&root) };
+        let c = match one.as_str() {
+            "master" => master_stack::make_master(&root),
+            "rotate" => master_stack::rotate(&root),
+            _ => Some(master_stack::group(&root, master_stack::dwindle_mode())),
+        };
         if let Some(c) = c {
             sway.run(&c);
         }

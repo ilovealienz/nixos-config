@@ -96,7 +96,7 @@ in
         "${mod}+s" = "split toggle";
 
         # tabbed / stacked containers (more in sway-helpers.nix)
-        "${mod}+Shift+g" = "layout toggle stacking tabbed";
+        "${mod}+Shift+g" = "layout toggle split tabbed stacking";
         "${mod}+t" = "layout toggle split";
 
         # focus (vim keys)

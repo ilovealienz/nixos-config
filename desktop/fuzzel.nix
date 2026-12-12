@@ -6,6 +6,7 @@ let
   # (io.gitlab.librewolf-community.desktop is "io.gitlab.librewolf-community")
   pins = [
     "io.gitlab.librewolf-community"
+    "sh.cider.Cider"
     "spotifast"
     "dev.vencord.Vesktop"
     "signal"

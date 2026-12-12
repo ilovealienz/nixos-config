@@ -7,8 +7,10 @@ import shutil
 import sys
 from pathlib import Path
 
-# above any real launch count, so pins stay on top between rebuilds
+# above any real launch count, so pins stay on top between rebuilds; GAP
+# apart, so launching a pin (fuzzel adds 1) doesn't pass the one above it
 TOP = 1_000_000
+GAP = 10_000
 
 cache, old, pins = Path(sys.argv[1]), Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text())
 cache.parent.mkdir(parents=True, exist_ok=True)
@@ -25,7 +27,7 @@ if cache.exists():
 # a pin removed from the list goes back to a normal count
 wanted = {p.removesuffix(".desktop") for p in pins}
 for name, n in list(counts.items()):
-    if n >= TOP - 1000 and name.removesuffix(".desktop") not in wanted:
+    if n >= TOP // 2 and name.removesuffix(".desktop") not in wanted:
         counts[name] = 1
 for i, pin in enumerate(pins):
     # fuzzel's id is the desktop file's name, with or without ".desktop"
@@ -33,7 +35,7 @@ for i, pin in enumerate(pins):
     base = pin.removesuffix(".desktop")
     names = [n for n in (base, base + ".desktop") if n in counts] or [base, base + ".desktop"]
     for name in names:
-        counts[name] = TOP - i
+        counts[name] = TOP - i * GAP
 
 text = "".join(f"{k}|{v}\n" for k, v in counts.items())
 if not cache.exists() or cache.read_text(errors="replace") != text:

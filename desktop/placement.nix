@@ -8,7 +8,7 @@ let
 
   placementRules = {
     "1" = [ { app_id = "firefox"; } { app_id = "brave-browser"; } { class = "Brave-browser"; } { app_id = "librewolf"; } { app_id = "LibreWolf"; } { app_id = "io.gitlab.librewolf-community"; } ];
-    "2" = [ { app_id = "spotifast"; } { app_id = "spotify"; } { class = "Spotify"; } { app_id = "signal"; } { app_id = "vesktop"; } { app_id = "dev.vencord.Vesktop"; } ];
+    "2" = [ { app_id = "cider"; } { app_id = "spotifast"; } { app_id = "spotify"; } { class = "Spotify"; } { app_id = "signal"; } { app_id = "vesktop"; } { app_id = "dev.vencord.Vesktop"; } ];
     "3" = [ { app_id = "mpv"; } ];
     "4" = [ { app_id = "kitty"; } { app_id = "foot"; } ];
     # Thunar's main window only, so its dialogs stay where you are

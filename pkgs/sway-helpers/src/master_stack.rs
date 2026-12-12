@@ -333,6 +333,107 @@ pub fn rotate(root: &Node) -> Option<String> {
     Some(c.join("; "))
 }
 
+// ── Super+g: run as `sway-helpers group` ──
+
+/// The focused tiled window, its workspace and what holds it.
+fn focus_in(root: &Node) -> Option<(&Node, &Node)> {
+    let mut focus = None;
+    root.each(&mut |n| {
+        if n.focused && n.kind == "con" {
+            focus = Some(n.id);
+        }
+    });
+    let ws = workspace_of(root, focus?)?;
+    Some((ws, parent_of(ws, focus?)?))
+}
+
+/// The windows in `n`, in order.
+fn windows(n: &Node, out: &mut Vec<i64>) {
+    for c in &n.nodes {
+        if c.nodes.is_empty() {
+            out.push(c.id);
+        } else {
+            windows(c, out);
+        }
+    }
+}
+
+/// Super+g: in a tab group, splits it up (`ungroup`); otherwise the focused
+/// window and everything beside it (splits and groups in it included) become
+/// one tab group, in their order on screen.
+pub fn group(root: &Node, dwindle: bool) -> String {
+    let Some((_, p)) = focus_in(root) else { return "layout tabbed".into() };
+    if p.layout == "tabbed" || p.layout == "stacked" {
+        return ungroup(root, dwindle);
+    }
+    if p.nodes.iter().all(|n| n.nodes.is_empty()) {
+        return "layout tabbed".into();
+    }
+    let mut w = Vec::new();
+    windows(p, &mut w);
+    // all into the first one's container, which then becomes the group
+    let mut c: Vec<String> = w.windows(2).map(|x| after(x[0], x[1])).collect();
+    c.push(format!("[con_id={}] layout tabbed", w[0]));
+    c.extend(refocus(root));
+    c.join("; ")
+}
+
+/// The focused window's tab group split up in the layout in use. Master and
+/// stack: a group that's all the workspace holds gets a master and stack, a
+/// group as the master keeps its first window there and sends the rest to
+/// the stack. Dwindle: its windows split its space as if opened in turn.
+/// Otherwise (or with containers in the group) it gets back the split it
+/// had before.
+fn ungroup(root: &Node, dwindle: bool) -> String {
+    const BACK: &str = "layout toggle split";
+    let Some((ws, g)) = focus_in(root) else { return BACK.into() };
+    if !(g.layout == "tabbed" || g.layout == "stacked") || g.nodes.len() < 2 || g.nodes.iter().any(|n| !n.nodes.is_empty()) {
+        return BACK.into();
+    }
+    let u: Vec<i64> = g.nodes.iter().map(|n| n.id).collect();
+    // nesting with one child each down to the group: it's all the workspace holds
+    let mut n = ws;
+    while n.id != g.id && n.nodes.len() == 1 {
+        n = &n.nodes[0];
+    }
+    let whole = n.id == g.id;
+    let mut c = Vec::new();
+    if dwindle {
+        let (mut w, mut h) = (g.w, g.h);
+        let mut split = split_for(w, h);
+        c.push(format!("[con_id={}] layout {split}", u[0]));
+        for i in 1..u.len() - 1 {
+            if split == "splith" { w /= 2 } else { h /= 2 }
+            split = split_for(w, h);
+            c.push(format!("[con_id={}] {split}", u[i]));
+            c.push(after(u[i], u[i + 1]));
+        }
+    } else if whole {
+        c.push(format!("[con_id={}] layout splith", u[0]));
+        if u.len() > 2 {
+            c.push(format!("[con_id={}] splitv", u[1]));
+            for i in 2..u.len() {
+                c.push(after(u[i - 1], u[i]));
+            }
+        }
+    } else if let [m, s] = ws.nodes.as_slice() {
+        // the master: the rest to the bottom of the stack (a window or a column)
+        if ws.layout != "splith" || m.id != g.id {
+            return BACK.into();
+        }
+        let Ok(first) = bottom_of(s, u[1]) else { return BACK.into() };
+        c.push(first);
+        for i in 2..u.len() {
+            c.push(after(u[i - 1], u[i]));
+        }
+        c.push(format!("[con_id={}] split none", u[0]));
+    } else {
+        return BACK.into();
+    }
+    c.extend(refocus(root));
+    c.join("; ")
+}
+
 /// A split (or workspace) left holding only a stack of two or more: its
 /// master closed.
 pub fn masterless(n: &Node) -> bool {
@@ -624,5 +725,50 @@ mod tests {
         // master and stack both there, or a tab group left: nothing
         assert_eq!(promote(&ws("splith", &format!("{},{}", focused(10), con(20, "splitv", &[win(11), win(12)])))), None);
         assert_eq!(promote(&ws("splith", &con(20, "tabbed", &[focused(11), win(12)]))), None);
+    }
+
+    #[test]
+    fn ungroups() {
+        let back = "layout toggle split";
+        let grp = |n: &[String]| sized_con(20, "tabbed", 1920, 1080, n);
+        let three = [win(10), focused(11), win(12)];
+        // all the workspace holds: master and stack
+        assert_eq!(
+            ungroup(&ws("splith", &grp(&three)), false),
+            format!("[con_id=10] layout splith; [con_id=11] splitv; {}; [con_id=11] focus", mv(11, 12))
+        );
+        assert_eq!(ungroup(&ws("splith", &grp(&[win(10), focused(11)])), false), "[con_id=10] layout splith; [con_id=11] focus");
+        // dwindle: each split fits its space
+        assert_eq!(
+            ungroup(&ws("splith", &grp(&[win(10), focused(11), win(12), win(13)])), true),
+            format!(
+                "[con_id=10] layout splith; [con_id=11] splitv; {}; [con_id=12] splith; {}; [con_id=11] focus",
+                mv(11, 12),
+                mv(12, 13)
+            )
+        );
+        // the master: the rest to the bottom of the stack
+        let t = ws("splith", &format!("{},{}", grp(&three), con(30, "splitv", &[win(31), win(32)])));
+        assert_eq!(ungroup(&t, false), format!("{}; {}; [con_id=10] split none; [con_id=11] focus", mv(30, 11), mv(11, 12)));
+        // in the stack, or holding a split: the split it had
+        let t = ws("splith", &format!("{},{}", win(31), grp(&three)));
+        assert_eq!(ungroup(&t, false), back);
+        assert_eq!(ungroup(&ws("splith", &grp(&[focused(10), con(21, "splitv", &[win(11), win(12)])])), false), back);
+        // not in a group
+        assert_eq!(ungroup(&ws("splith", &focused(10)), false), back);
+    }
+
+    #[test]
+    fn groups() {
+        // windows only: the split becomes the group
+        assert_eq!(group(&ws("splith", &format!("{},{}", focused(10), win(11))), false), "layout tabbed");
+        // master and stack: all flat, in order
+        let t = ws("splith", &format!("{},{}", focused(10), con(20, "splitv", &[win(11), win(12)])));
+        assert_eq!(group(&t, false), format!("{}; {}; [con_id=10] layout tabbed; [con_id=10] focus", mv(10, 11), mv(11, 12)));
+        // beside a group: its tabs kept in order around the window
+        let t = ws("splith", &format!("{},{}", con(20, "tabbed", &[win(11), win(12)]), focused(13)));
+        assert_eq!(group(&t, false), format!("{}; {}; [con_id=11] layout tabbed; [con_id=13] focus", mv(11, 12), mv(12, 13)));
+        // in a group: split up
+        assert_eq!(group(&ws("splith", &sized_con(20, "tabbed", 1920, 1080, &[focused(10), win(11)])), false), "[con_id=10] layout splith; [con_id=10] focus");
     }
 }

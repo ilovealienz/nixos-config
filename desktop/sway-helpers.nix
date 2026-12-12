@@ -6,7 +6,8 @@
 #   master-stack new windows go into a master and stack, or dwindle as in
 #                Hyprland (Super+Alt+p, placement.nix); Super+s/t to override;
 #                Super+Ctrl+k makes the focused window master, Super+Ctrl+j
-#                rotates them
+#                rotates them, Super+g groups a window with what's beside it
+#                or splits a group up in the layout
 #   attention    XWayland attention requests shown as a count in the title
 #                (Super+u also marks them urgent)
 #   steam-rpc    the Steam game running shown in Discord (Vesktop) under
@@ -57,7 +58,7 @@ let
 
   swayHelpers = pkgs.rustPlatform.buildRustPackage {
     pname = "sway-helpers";
-    version = "1.7.1";
+    version = "1.8.0";
     src = ../pkgs/sway-helpers;
     cargoLock.lockFile = ../pkgs/sway-helpers/Cargo.lock;   # no dependencies
   };
@@ -122,43 +123,23 @@ let
     runtimeInputs = [ pkgs.jq pkgs.sway ];
     excludeShellChecks = [ "SC2016" ];
     text = ''
-      # ── group-aware move / group toggle ──
       case "''${1:-}" in
-        up|down|group)
-          IFS=$'\t' read -r wid plo gplo tgt sibs < <(swaymsg -t get_tree | jq -r '
+        # ── Super+g: group with what's beside it, or split a group up ──
+        group)
+          exec ${swayHelpers}/bin/sway-helpers group ;;
+        # ── group-aware move ──
+        up|down)
+          IFS=$'\t' read -r plo gplo < <(swaymsg -t get_tree | jq -r '
             . as $r
             | (first(paths(type == "object" and .focused == true and .type == "con")) // empty) as $p
             | select($p[-2] == "nodes")
-            | ($r | getpath($p)) as $w
-            | ($r | getpath($p[:-2])) as $par
             | (if ($p | length) >= 4 then ($r | getpath($p[:-4])).layout else "none" end) as $gplo
-            | ([$par.nodes[] | select(.layout == "tabbed" or .layout == "stacked")] | first) as $grp
-            | (if $grp then ([$grp.nodes[] | select((.nodes | length) == 0)] | first | .id // "-") else "-" end) as $tgt
-            | (if $grp then [$par.nodes[] | select(.id != $grp.id and (.nodes | length) == 0) | .id | tostring] else [] end) as $sibs
-            | [$w.id, $par.layout, $gplo, $tgt, (if ($sibs | length) > 0 then $sibs | join(",") else "-" end)] | @tsv') || exit 0
-
-          ingroup() { [[ $plo == tabbed || $plo == stacked ]]; }
-
-          case "$1" in
-            up|down)
-              if ingroup && [[ $gplo != splitv ]]; then
-                swaymsg -q "focus parent; splitv; focus child; move $1"
-              else
-                swaymsg -q "move $1"
-              fi ;;
-            group)
-              if ingroup; then
-                # ungroup side by side
-                swaymsg -q 'layout splith'
-              elif [[ $tgt != - && $sibs != - ]]; then
-                cmds="[con_id=$tgt] mark --add __grp"
-                IFS=, read -ra ids <<< "$sibs"
-                for s in "''${ids[@]}"; do cmds+="; [con_id=$s] move container to mark __grp"; done
-                swaymsg -q "$cmds; unmark __grp; [con_id=$wid] focus"
-              else
-                swaymsg -q 'layout toggle tabbed split'
-              fi ;;
-          esac
+            | [($r | getpath($p[:-2])).layout, $gplo] | @tsv') || exit 0
+          if [[ ($plo == tabbed || $plo == stacked) && $gplo != splitv ]]; then
+            swaymsg -q "focus parent; splitv; focus child; move $1"
+          else
+            swaymsg -q "move $1"
+          fi
           exit 0 ;;
       esac
 
