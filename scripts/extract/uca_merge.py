@@ -1,7 +1,8 @@
 """uca_merge.py <actions.json>: add our Thunar custom actions to
 ~/.config/Thunar/uca.xml if missing, keeping their commands (and our
-patterns) current. Your own actions and edits are kept; invalid XML is left
-alone with a warning.
+patterns) current. An action of Thunar's own that ours replaces (its stock
+"Open Terminal Here") is taken over, not doubled. Your own actions and edits
+are kept; invalid XML is left alone with a warning.
 """
 import json
 import os
@@ -26,6 +27,11 @@ def build(spec):
     return action
 
 
+def replaces(action, spec):
+    return any(re.search(p, action.findtext("command") or "")
+               for p in spec["replace_if"])
+
+
 def main():
     specs = json.loads(Path(sys.argv[1]).read_text())
     config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
@@ -48,6 +54,19 @@ def main():
         uid = spec["unique-id"]
         found = next((a for a in root.findall("action")
                       if (a.findtext("unique-id") or "") == uid), None)
+        # Thunar writes its stock version with an id of its own on a new install
+        copies = [a for a in root.findall("action")
+                  if a is not found and replaces(a, spec)]
+        if found is None and copies:
+            found = copies.pop(0)
+            uid_el = found.find("unique-id")
+            if uid_el is None:
+                uid_el = ET.SubElement(found, "unique-id")
+            uid_el.text = uid
+            changed.append(f"took over Thunar's {spec['name']}")
+        for extra in copies:
+            root.remove(extra)
+            changed.append(f"removed a second {spec['name']}")
         if found is None:
             root.append(build(spec))
             changed.append(f"added {spec['name']}")

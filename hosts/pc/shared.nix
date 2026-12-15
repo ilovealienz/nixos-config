@@ -12,12 +12,22 @@
     environment.etc."specialisation".text = "latest-kernel";
   };
 
-  # rebuilding from a specialisation leaves the boot default on an older generation
+  # rebuilding from a specialisation leaves the boot default on an older
+  # generation: the newest normal entry, by the contents (26.11 names entries
+  # by hash, not generation)
   boot.loader.systemd-boot.extraInstallCommands = ''
     esp=${config.boot.loader.efi.efiSysMountPoint}
-    newest=$(${pkgs.coreutils}/bin/ls "$esp/loader/entries" | ${pkgs.gnused}/bin/sed -n 's/^nixos-generation-\([0-9]*\)\.conf$/\1/p' | ${pkgs.coreutils}/bin/sort -n | ${pkgs.coreutils}/bin/tail -n 1)
-    if [ -n "$newest" ]; then
-      ${pkgs.gnused}/bin/sed -i "s/^default .*/default nixos-generation-$newest.conf/" "$esp/loader/loader.conf"
+    best="" bestn=-1
+    for f in "$esp"/loader/entries/nixos-*.conf; do
+      [ -f "$f" ] || continue
+      ${pkgs.gnugrep}/bin/grep -qx 'title NixOS' "$f" || continue
+      n=$(${pkgs.gnused}/bin/sed -n 's/^version Generation \([0-9]*\) .*/\1/p' "$f")
+      if [ -n "$n" ] && [ "$n" -gt "$bestn" ]; then
+        bestn=$n best=''${f##*/}
+      fi
+    done
+    if [ -n "$best" ]; then
+      ${pkgs.gnused}/bin/sed -i "s/^default .*/default $best/" "$esp/loader/loader.conf"
     fi
   '';
 
