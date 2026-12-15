@@ -11,10 +11,17 @@
 
   services.displayManager.ly.enable = true;
 
-  # G502 X PLUS sends several scroll steps per notch with hi-res scrolling
+  # G502 X PLUS sends several scroll steps per notch with hi-res scrolling.
+  # Named once Logitech's wireless driver takes it over, else its receiver.
   environment.etc."libinput/local-overrides.quirks".text = ''
     [Logitech G502 X PLUS]
     MatchName=*G502 X PLUS*
+    AttrEventCode=-REL_WHEEL_HI_RES;-REL_HWHEEL_HI_RES;
+
+    [Logitech LIGHTSPEED receiver]
+    MatchBus=usb
+    MatchVendor=0x046D
+    MatchProduct=0xC547
     AttrEventCode=-REL_WHEEL_HI_RES;-REL_HWHEEL_HI_RES;
   '';
 

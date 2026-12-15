@@ -8,5 +8,7 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
+    # X11 bell: crashes PipeWire when Xwayland exits
+    extraConfig.pipewire."90-no-x11-bell"."context.properties"."module.x11.bell" = false;
   };
 }

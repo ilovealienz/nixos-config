@@ -13,9 +13,21 @@
       url = "github:ilovealienz/VeyAmoox";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # driver for the Elgato 4K60 Pro MK.2 (hardware.sc0710, hosts/pc/shared.nix)
+    sc0710 = {
+      url = "github:Nakildias/sc0710";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Claude desktop (pkgs.claude-desktop, programs/dev.nix)
+    claude-desktop = {
+      url = "github:patrickjaja/claude-desktop-extra";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { nixpkgs, home-manager, veyamoox, ... }:
+  outputs = { nixpkgs, home-manager, veyamoox, sc0710, claude-desktop, ... }:
   let
     system = "x86_64-linux";
 
@@ -23,6 +35,19 @@
       home-manager.nixosModules.home-manager
       { home-manager.useGlobalPkgs = true; }
       { nixpkgs.overlays = [ veyamoox.overlays.default ]; }
+      {
+        nixpkgs.overlays = [
+          (_: _: {
+            # without its optional extras: the local Cowork VM (QEMU), Node,
+            # and fallbacks for other desktops
+            claude-desktop = claude-desktop.packages.${system}.default.override {
+              qemu = null; virtiofsd = null; OVMF = null; nodejs = null;
+              imagemagick = null; ydotool = null; gjs = null;
+            };
+          })
+        ];
+      }
+      sc0710.nixosModules.default
     ];
 
     mkHost = { hostname, extraModules ? [] }:

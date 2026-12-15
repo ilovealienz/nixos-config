@@ -17,6 +17,8 @@ FLATPAKS=(org.vinegarhq.Sober com.usebottles.bottles io.github.kolunmi.Bazaar co
   net.davidotek.pupgui2)
 # not on Flathub: the latest .flatpak from its GitHub releases
 PHOTOCRAFT_REPO=storytold/photocraft
+# not on Flathub: its own repo, so flatpak update keeps it current
+SONORA_REF=https://sonorahq.github.io/sonora/sonora.flatpakref
 
 # flakes are off on a fresh install
 export NIX_CONFIG="experimental-features = nix-command flakes"
@@ -204,7 +206,7 @@ EOF
   fi
 
   echo
-  say "add Flathub and install ${FLATPAKS[*]}, then Photocraft?"
+  say "add Flathub and install ${FLATPAKS[*]}, then Sonora and Photocraft?"
   read -rp "   [Y/n] " s
   if [[ "$s" =~ ^[Nn] ]]; then
     warn "skipped: 3) flatpaks in the menu later"
@@ -285,6 +287,11 @@ flatpaks() {
     ok "installed ${FLATPAKS[*]}"
   else
     err "not all installed: 3) flatpaks in the menu to try again"
+  fi
+  if "$fp" install --system --noninteractive --or-update --from "$SONORA_REF"; then
+    ok "installed Sonora"
+  else
+    err "Sonora didn't install: 3) flatpaks in the menu to try again"
   fi
   photocraft
 }
@@ -412,7 +419,7 @@ ${B}nixos-config${X}   $(hostname)
 
   1) install       ${Y}(fresh machine, or carry on after a failed build)${X}
   2) repair
-  3) flatpaks      ${Y}(Flathub apps, browsers, Vesktop, Prism, Photocraft)${X}
+  3) flatpaks      ${Y}(Flathub apps, browsers, Vesktop, Prism, Sonora, Photocraft)${X}
   4) post-install notes
   q) quit
 MENU

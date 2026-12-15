@@ -10,6 +10,8 @@ in
 {
   wayland.windowManager.sway = {
     enable = true;
+    # the system's sway, with programs.sway's flags (--unsupported-gpu)
+    package = osConfig.programs.sway.package;
 
     config = {
       modifier = mod;

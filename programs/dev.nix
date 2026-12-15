@@ -7,5 +7,6 @@
     cloudflared
     whois
     blender
+    claude-desktop    # claude-desktop-extra (flake.nix)
   ];
 }
