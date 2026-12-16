@@ -1,6 +1,6 @@
 # Yazi: terminal file manager on Super+Alt+E, in kitty for image previews
 # (Thunar stays on Super+E). Arrow keys work like hjkl; F1 lists every key.
-{ pkgs, osConfig, ... }:
+{ pkgs, lib, config, osConfig, ... }:
 let
   # Super+Alt+E: starts where the user folders are (/mnt/Shared/User on pc, ~ elsewhere)
   yaziFiles = pkgs.writeShellApplication {
@@ -24,7 +24,10 @@ let
   '';
 in
 {
-  home.packages = [ yaziFiles ];
+  # follow to workspace 5 when placement is on
+  wayland.windowManager.sway.config.keybindings."Mod4+Alt+e" =
+    "exec kitty --class yazi -e ${lib.getExe yaziFiles}; exec ${lib.getExe config.my.placementFollow} 5";
+
   xdg.configFile."yazi/theme.toml".source = theme;
 
   programs.yazi = {

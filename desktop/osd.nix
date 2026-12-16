@@ -33,14 +33,12 @@ let
   '';
 in
 {
-  home.packages = [ osd ];
-
   wayland.windowManager.sway.config.keybindings = {
-    "XF86AudioRaiseVolume" = "exec osd vol-up";
-    "XF86AudioLowerVolume" = "exec osd vol-down";
-    "XF86AudioMute" = "exec osd vol-mute";
-    "XF86MonBrightnessUp" = "exec osd bright-up";
-    "XF86MonBrightnessDown" = "exec osd bright-down";
+    "XF86AudioRaiseVolume" = "exec ${osd}/bin/osd vol-up";
+    "XF86AudioLowerVolume" = "exec ${osd}/bin/osd vol-down";
+    "XF86AudioMute" = "exec ${osd}/bin/osd vol-mute";
+    "XF86MonBrightnessUp" = "exec ${osd}/bin/osd bright-up";
+    "XF86MonBrightnessDown" = "exec ${osd}/bin/osd bright-down";
     "XF86AudioPlay" = "exec ${pkgs.playerctl}/bin/playerctl play-pause";
     "XF86AudioNext" = "exec ${pkgs.playerctl}/bin/playerctl next";
     "XF86AudioPrev" = "exec ${pkgs.playerctl}/bin/playerctl previous";

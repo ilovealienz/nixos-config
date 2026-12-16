@@ -15,7 +15,7 @@
     ./programs/dev.nix
     ./programs/language.nix
     ./programs/nix-ld.nix
-    ./root-theme.nix
+    ./desktop/root-theme.nix
     ./theme.nix
   ];
 

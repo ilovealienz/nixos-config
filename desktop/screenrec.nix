@@ -131,16 +131,14 @@ let
   '';
 in
 {
-  home.packages = [ screenrec ];
-
-  wayland.windowManager.sway.config.keybindings."Shift+Print" = "exec screenrec";
+  wayland.windowManager.sway.config.keybindings."Shift+Print" = "exec ${screenrec}/bin/screenrec";
 
   programs.waybar.settings.mainBar."custom/rec" = {
     return-type = "json";
     interval = 1;
     signal = 8;
-    exec = "screenrec status";
-    on-click = "screenrec";
+    exec = "${screenrec}/bin/screenrec status";
+    on-click = "${screenrec}/bin/screenrec";
   };
 
   programs.waybar.style = ''

@@ -78,7 +78,7 @@
     noto-fonts-color-emoji
   ];
 
-  # icons and cursor are here too for root's apps (root-theme.nix)
+  # the cursor is here too for root's apps (root-theme.nix)
   environment.systemPackages = with pkgs; [
     # core stack
     wmenu
@@ -100,9 +100,8 @@
     p7zip
     unrar
 
-    # cursor + icons + gtk plumbing
+    # cursor + gtk plumbing
     bibata-cursors
-    gruvbox-plus-icons
     gsettings-desktop-schemas
     glib
 

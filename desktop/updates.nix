@@ -40,8 +40,6 @@ let
   };
 in
 {
-  home.packages = [ updates ];
-
   # after the birthday block
   programs.waybar.settings.mainBar.modules-right = lib.mkOrder 650 [ "custom/updates" ];
   programs.waybar.settings.mainBar."custom/updates" = {

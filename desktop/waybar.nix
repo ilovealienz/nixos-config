@@ -197,7 +197,6 @@ in
         format-charging = "{capacity}%+";
         format-plugged = "{capacity}%p";
         tooltip-format = "{timeTo}";
-        on-click = "power-menu";   # desktop/power.nix
       };
       clock = {
         format = "{:%a %d %b  %H:%M}";
@@ -219,18 +218,6 @@ in
           on-scroll-up    = "shift_up";
           on-scroll-down  = "shift_down";
         };
-      };
-
-      # awake.nix
-      "custom/awake" = {
-        return-type = "json";
-        exec = "awake status";
-        interval = 10;
-        signal = 10;
-        on-click = "awake left";
-        on-click-right = "awake right";
-        # the script refreshes the bar itself (waybar's raced it)
-        exec-on-event = false;
       };
     };
     style = ''

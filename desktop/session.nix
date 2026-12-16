@@ -1,5 +1,5 @@
 # Session menu (Super+Shift+E): shut down, reboot, log out, suspend, lock.
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   sessionMenu = pkgs.writeShellApplication {
     name = "session-menu";
@@ -35,5 +35,5 @@ let
   };
 in
 {
-  home.packages = [ sessionMenu ];
+  wayland.windowManager.sway.config.keybindings."Mod4+Shift+e" = "exec ${lib.getExe sessionMenu}";
 }

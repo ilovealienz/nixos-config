@@ -76,10 +76,8 @@ $actions"
   '';
 in
 {
-  home.packages = [ screenshot-menu screenshot-capture ];
-
   wayland.windowManager.sway.config.keybindings = {
     "Mod4+Shift+s" = "exec ${pkgs.grim}/bin/grim -g \"$(${pkgs.slurp}/bin/slurp)\" - | ${pkgs.wl-clipboard}/bin/wl-copy";
-    "Print" = "exec screenshot-menu";
+    "Print" = "exec ${screenshot-menu}/bin/screenshot-menu";
   };
 }

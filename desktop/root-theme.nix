@@ -1,12 +1,16 @@
-{ pkgs, ... }:
+# Root's GUI apps (gparted etc.): always dark red, to show they run as root.
+# The icon set is the theme's, in its dark version.
+{ pkgs, config, ... }:
+let
+  icon = config.theme.icon;
+in
 {
-  # red-tinted theme for root GUI apps (gparted etc.)
-  environment.systemPackages = [ pkgs.adw-gtk3 ];
+  environment.systemPackages = [ pkgs.adw-gtk3 pkgs.${icon.package} ] ++ map (p: pkgs.${p}) icon.also;
 
   environment.etc."root-gtk/settings.ini".text = ''
     [Settings]
     gtk-theme-name=adw-gtk3-dark
-    gtk-icon-theme-name=Gruvbox-Plus-Dark
+    gtk-icon-theme-name=${icon.dark}
     gtk-cursor-theme-name=Bibata-Modern-Classic
     gtk-application-prefer-dark-theme=1
   '';

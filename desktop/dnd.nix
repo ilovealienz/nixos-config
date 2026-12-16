@@ -27,15 +27,13 @@ let
   '';
 in
 {
-  home.packages = [ dnd ];
-
   programs.waybar.settings.mainBar."custom/dnd" = {
     return-type = "json";
     interval = 5;
     signal = 9;
-    exec = "dnd status";
-    on-click = "dnd history";
-    on-click-right = "dnd toggle";
+    exec = "${dnd}/bin/dnd status";
+    on-click = "${dnd}/bin/dnd history";
+    on-click-right = "${dnd}/bin/dnd toggle";
   };
 
   programs.waybar.style = ''

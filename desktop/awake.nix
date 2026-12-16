@@ -2,7 +2,7 @@
 #   left-click   stay awake (amber): no lock or screen-off
 #   right-click  game mode (green): stay awake with GameMode on
 # Click again to turn off. Closing the lid still locks.
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   lock = "${pkgs.swaylock}/bin/swaylock -f";
 
@@ -64,7 +64,16 @@ let
   };
 in
 {
-  home.packages = [ awake ];
+  programs.waybar.settings.mainBar."custom/awake" = {
+    return-type = "json";
+    exec = "${lib.getExe awake} status";
+    interval = 10;
+    signal = 10;
+    on-click = "${lib.getExe awake} left";
+    on-click-right = "${lib.getExe awake} right";
+    # the script refreshes the bar itself (waybar's raced it)
+    exec-on-event = false;
+  };
 
   systemd.user.services.awake = {
     Unit = {

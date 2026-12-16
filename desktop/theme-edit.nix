@@ -1,4 +1,5 @@
-# theme-edit: colours, presets, icons and wallpaper with a live preview.
+# theme-edit (nx theme): colours, presets, icons and wallpaper with a live
+# preview.
 # Saves ~/.config/theme/colors.json; nxrebuild applies it.
 # Source: ../pkgs/theme-edit/
 { pkgs, lib, ... }:
@@ -17,6 +18,7 @@ let
 in
 {
   home.packages = [ themeEdit ];
+  nx.tools.theme = themeEdit;
   xdg.desktopEntries.theme-edit = {
     name = "Theme editor";
     comment = "Pick the desktop's colours, dark or light";

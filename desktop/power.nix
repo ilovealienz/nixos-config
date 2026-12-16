@@ -59,7 +59,7 @@ let
   };
 in
 {
-  home.packages = [ powerMenu ];
+  programs.waybar.settings.mainBar.battery.on-click = lib.getExe powerMenu;
 
   wayland.windowManager.sway.config.keybindings."Mod4+Shift+p" =
     "exec ${lib.getExe powerMenu}";

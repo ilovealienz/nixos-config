@@ -182,7 +182,7 @@ in
     Install.WantedBy = [ "sway-session.target" ];
   };
 
-  home.packages = [ steamRpcGames ];
+  nx.tools.steam-rpc-games = steamRpcGames;
 
   # the game list on the first rebuild; nxupdate refreshes it
   home.activation.steamRpcGames = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

@@ -43,7 +43,6 @@ let
   };
 in
 {
-  home.packages = [ popout ];
   wayland.windowManager.sway.config = {
     keybindings."Mod4+Alt+v" = "exec ${lib.getExe popout}";
     # picture-in-picture windows (Brave, LibreWolf)

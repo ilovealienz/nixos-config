@@ -54,7 +54,7 @@ let
   nxcheck = nx "nxcheck" [ pkgs.coreutils pkgs.gnused pkgs.gnugrep pkgs.gawk ];
   nxcache = nx "nxcache" [ ];
   nxsearch = nx "nxsearch" [ pkgs.nix-search-tv pkgs.fzf pkgs.gnused ];
-  nxupdate = nx "nxupdate" [ pkgs.procps pkgs.jq nxrebuild ];
+  nxupdate = nx "nxupdate" [ pkgs.procps pkgs.jq nxrebuild tools.steam-rpc-games ];
   nxpush = nx "nxpush" [ nxcheck nxcache tools.secrets ];
   nxpull = nx "nxpull" [ nxrebuild tools.secrets ];
 
@@ -147,6 +147,8 @@ let
         fields = [ (text "package" { required = true; split = true; placeholder = "package [args]"; }) ]; }
       { name = "edit"; bin = nxedit; desc = "Browse and edit the config";
         note = "type to filter · Enter edit · ^R rebuild · ^A stage · ^D diff · Tab tree/list"; }
+      { name = "theme"; bin = tools.theme; desc = "Colours, icons and wallpaper, with a preview";
+        note = "theme-edit; saves your choice, nxrebuild applies it"; }
       { name = "gs"; bin = nxgs; desc = "Games and apps in gamescope";
         note = "saved sizes per game · copies Steam and GE-Proton Wayland launch options · ? for when to use what"; }
       { name = "audio"; bin = nx "nxaudio" [ pkgs.alsa-utils ]; desc = "alsamixer, saved on exit";
@@ -192,7 +194,7 @@ in
     tools = lib.mkOption {
       type = lib.types.attrsOf lib.types.package;
       default = { };
-      description = "Programs other modules hand to the nx menu, by command name";
+      description = "Programs other modules hand to the nx menu and its scripts";
     };
     sheet = lib.mkOption {
       type = lib.types.listOf lib.types.attrs;

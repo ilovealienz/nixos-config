@@ -169,11 +169,11 @@ in
       type = lib.types.attrs;
       readOnly = true;
       default = let s = iconSets.${config.theme.icons}; in {
-        inherit (s) package;
+        inherit (s) package dark;
         also = lib.filter (p: p != "") (lib.splitString " " (s.also or ""));
         name = s.${config.theme.variant};
       };
-      description = "The icon theme in use: its package's name in pkgs, the packages it borrows from, and the theme's name.";
+      description = "The icon theme in use: its package's name in pkgs, the packages it borrows from, the theme's name, and its dark one.";
     };
     colors =
       lib.mapAttrs (name: _: opt name palette.${name}) palettes.dark

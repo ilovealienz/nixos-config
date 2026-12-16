@@ -78,7 +78,7 @@ let
     ]; }
     { name = "App placement"; note = "unless turned off in the layout menu (Super+Alt+P)"; items = [
       (k [ "1" ] "LibreWolf, Brave, Firefox" "")
-      (k [ "2" ] "Sonora, Spotifast, Spotify, Signal, Vesktop" "")
+      (k [ "2" ] "Sonora, Spotifast, Signal, Vesktop" "")
       (k [ "3" ] "mpv" "")
       (k [ "4" ] "kitty, foot" "")
       (k [ "5" ] "Yazi, Thunar" "")
@@ -136,7 +136,6 @@ let
     { name = "nx commands"; note = "zsh"; style = "cmd"; items = [
       (k [ "nx" ] "Pick a command, with its options" "Tab: options · Enter runs it · nxrebuild, nxpull, nxpush, nxupdate still work")
     ] ++ map (c: k c.keys c.desc c.note) config.nx.sheet ++ [
-      (k [ "theme-edit" ] "Theme editor" "colours, icons and wallpaper, with a preview")
       (k [ "fpup" ] "Update flatpaks" "")
       (k [ "v" ] "nvim" "")
     ]; }

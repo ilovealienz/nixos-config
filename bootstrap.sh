@@ -12,7 +12,7 @@ USER_NAME="pc"
 LOG="/var/log/nixos-bootstrap.log"
 # installed from Flathub on a new machine (more later: flatpak install
 # flathub <id>)
-FLATPAKS=(org.vinegarhq.Sober com.usebottles.bottles io.github.kolunmi.Bazaar com.spotify.Client dev.vencord.Vesktop
+FLATPAKS=(org.vinegarhq.Sober com.usebottles.bottles io.github.kolunmi.Bazaar dev.vencord.Vesktop
   io.gitlab.librewolf-community com.brave.Browser org.prismlauncher.PrismLauncher com.protonvpn.www
   net.davidotek.pupgui2)
 # not on Flathub: the latest .flatpak from its GitHub releases

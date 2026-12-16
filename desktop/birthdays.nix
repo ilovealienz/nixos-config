@@ -212,8 +212,6 @@ let
   };
 in
 {
-  home.packages = [ birthday ];
-
   # right after the msqu blocks
   programs.waybar.settings.mainBar.modules-right = lib.mkOrder 600 [ "custom/birthday" ];
   programs.waybar.settings.mainBar."custom/birthday" = {
