@@ -207,9 +207,9 @@ EOF
     say "put the weather key and birthdays in place? (passphrase in Bitwarden)"
     read -rp "   [Y/n] " s
     if [[ ! "$s" =~ ^[Nn] ]]; then
-      until sudo -u "$USER_NAME" -i nxsecrets unpack; do
+      until sudo -u "$USER_NAME" -i nx secrets unpack; do
         read -rp "   try again? [Y/n] " s || s=n
-        [[ "$s" =~ ^[Nn] ]] && { warn "skipped: nxsecrets unpack later"; break; }
+        [[ "$s" =~ ^[Nn] ]] && { warn "skipped: nx secrets unpack later"; break; }
       done
     fi
   fi
@@ -393,8 +393,8 @@ ${B} not handled by the config${X}
 ${B}────────────────────────────────────────────${X}
 
  ${C}weather key, birthdays${X}   kept encrypted in the repo (secrets.age)
-     nxsecrets unpack          passphrase in Bitwarden, asked once
-   not set up yet: put them in place, then nxsecrets init (once)
+     nx secrets unpack         passphrase in Bitwarden, asked once
+   not set up yet: put them in place, then nx secrets init (once)
    a new openweathermap key: put it in place, then nxpush packs it
      mkdir -p ~/.config/weather
      echo "YOUR_KEY" > ~/.config/weather/key
@@ -406,7 +406,7 @@ ${B}─────────────────────────�
    Photocraft isn't on Flathub: 3 in the menu installs or updates it
 
  ${C}installed as generic${X}   make this machine a host of its own
-     nxnewhost <name>          after arranging the screens (nxdisplay)
+     nx host <name>            after arranging the screens (nx display)
 
  ${C}check your displays${X}   modes are hardcoded per host
      swaymsg -t get_outputs

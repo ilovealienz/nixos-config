@@ -1,7 +1,7 @@
-# nxshortcuts (Super+/): searchable shortcuts list. Update it when bindings
+# nxshortcuts (Super+/, nx keys): searchable shortcuts list. Update it when bindings
 # change.
 # Source: ../pkgs/nxshortcuts/main.go
-{ pkgs, lib, osConfig, ... }:
+{ config, pkgs, lib, osConfig, ... }:
 let
   # [ keys ] "what it does" "extra detail (optional)"
   k = keys: desc: note: { inherit keys desc note; };
@@ -134,28 +134,10 @@ let
       (k [ "rec" ] "Click: stop recording" "")
     ]; }
     { name = "nx commands"; note = "zsh"; style = "cmd"; items = [
-      (k [ "nxrebuild" ] "Rebuild and switch" "shows what changed")
-      (k [ "nxupdate" ] "Update flake inputs, rebuild, then flatpaks" "a bar block shows once it's 2 weeks old")
-      (k [ "nxpull" ] "Pull the config from GitHub, then rebuild" "drops an unpushed local flake.lock first")
-      (k [ "nxpush" ] "Check, commit and push" "nxpush \"message\" (default: update); never commits the generic host's hardware config")
-      (k [ "nxcheck" ] "Check every host still builds" "evaluates every host without building; shows warnings too")
-      (k [ "nxclean" ] "Clean old generations, keep 3" "")
-      (k [ "nxcache" ] "Upload pc's own builds to the cache" "nxpush does it on pc; the other hosts download them")
-      (k [ "nxnewhost <name>" ] "Make a generic machine a host of its own" "--dry shows what it finds; --import <file> adds one sent from a machine without GitHub")
-      (k [ "nxdisplay" ] "Arrange displays" "nwg-displays, this session only; keep a layout in hosts/<host>/monitors.nix")
-      (k [ "nxedit" ] "Browse and edit the config" "type to filter · Enter edit · ^R rebuild · ^A stage · ^D diff · Tab tree/list")
+      (k [ "nx" ] "Pick a command, with its options" "Tab: options · Enter runs it · nxrebuild, nxpull, nxpush, nxupdate still work")
+    ] ++ map (c: k c.keys c.desc c.note) config.nx.sheet ++ [
       (k [ "theme-edit" ] "Theme editor" "colours, icons and wallpaper, with a preview")
-      (k [ "nxgs" ] "Games and apps in gamescope" "saved sizes per game · copies Steam and GE-Proton Wayland launch options · ? for when to use what")
-      (k [ "nxshortcuts" ] "This list" "")
-      (k [ "nxsearch" ] "Search nixpkgs" "")
-      (k [ "nxsrun" ] "Search nixpkgs and run the pick" "")
-      (k [ "nxrun <pkg>" ] "Run a package without installing it" "")
       (k [ "fpup" ] "Update flatpaks" "")
-      (k [ "nxapps" ] "Update the apps in ~/.bin" "uwuplsplay, stremio-cliuwu, zipline-upload; also checked daily")
-      (k [ "nxsecrets unpack" ] "Put the weather key and birthdays in place" "from secrets.age; asks for the passphrase (Bitwarden) once per machine. nxpush and nxpull keep them in sync")
-      (k [ "nxsecrets rekey" ] "New key and passphrase for the secrets" "if the passphrase is forgotten or leaked; run on a machine that has unpacked")
-      (k [ "nxport <port> [close]" ] "Open or close a firewall port" "")
-      (k [ "nxaudio [-c N]" ] "alsamixer, saved on exit" "")
       (k [ "v" ] "nvim" "")
     ]; }
   ];
@@ -175,7 +157,7 @@ let
   };
 in
 {
-  home.packages = [ nxshortcuts ];
+  nx.tools.keys = nxshortcuts;
 
   # a layer-shell overlay, so it shows over fullscreen windows
   wayland.windowManager.sway.config.keybindings."Mod4+slash" =

@@ -1,5 +1,5 @@
 # Apps started at login, per machine: the entries in ~/.config/autostart
-# (nxautostart, or an app's own "start at login"), each after its
+# (nx autostart, or an app's own "start at login"), each after its
 # X-GNOME-Autostart-Delay. Only the user's folder: /etc/xdg/autostart is
 # left alone.
 { pkgs, lib, ... }:

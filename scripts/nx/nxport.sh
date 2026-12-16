@@ -1,6 +1,6 @@
 # nxport <port> [close]: open or close a firewall port (tcp and udp) until
 # the next rebuild or reboot
-[ -n "${1:-}" ] || { echo "usage: nxport <port> [close]" >&2; exit 1; }
+[ -n "${1:-}" ] || { echo "usage: nx port <port> [close]" >&2; exit 1; }
 port=$1
 
 rule() { sudo iptables "$1" nixos-fw -p "$2" --dport "$port" -j ACCEPT; }

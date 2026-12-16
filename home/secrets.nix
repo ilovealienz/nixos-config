@@ -4,11 +4,11 @@
 #   secrets.key.age  that key, locked with a passphrase (in Bitwarden)
 #   secrets.pub      the public key, for encrypting
 #
-#   nxsecrets init              set up (once)
-#   nxsecrets unpack            repo's copies into place (local edits kept)
-#   nxsecrets unpack --replace  repo's copies over yours
-#   nxsecrets pack              encrypt this machine's copies into the repo
-#   nxsecrets rekey             new key and passphrase (old ones still open
+#   nx secrets init              set up (once)
+#   nx secrets unpack            repo's copies into place (local edits kept)
+#   nx secrets unpack --replace  repo's copies over yours
+#   nx secrets pack              encrypt this machine's copies into the repo
+#   nx secrets rekey             new key and passphrase (old ones still open
 #                               the git history)
 #
 # nxpush packs and nxpull unpacks when something changed.
@@ -78,7 +78,7 @@ let
       # unlock the key, asking for the passphrase if needed
       unlock() {
         key_ok && return 0
-        [ -f "$lock" ] || { echo "nxsecrets: no $lock (nxsecrets init sets it up)" >&2; return 1; }
+        [ -f "$lock" ] || { echo "nxsecrets: no $lock (nx secrets init sets it up)" >&2; return 1; }
         echo "nxsecrets: passphrase for the secrets key (the one in Bitwarden):"
         rm -f "$key.new"
         if ! age -d -o "$key.new" "$lock"; then
@@ -122,14 +122,14 @@ let
         done
         if [ ! -f "$pubsrc" ]; then
           [ $only_changed = 1 ] && return 0
-          echo "nxsecrets: not set up yet (nxsecrets init)" >&2
+          echo "nxsecrets: not set up yet (nx secrets init)" >&2
           return 1
         fi
         now=$(fingerprint)
         if [ $only_changed = 1 ]; then
           if [ ! -f "$state/repo" ] && [ -f "$enc" ]; then
             # never synced here: leave the repo's alone
-            echo "nxsecrets: secrets.age left as it is (nxsecrets unpack once on this machine)" >&2
+            echo "nxsecrets: secrets.age left as it is (nx secrets unpack once on this machine)" >&2
             return 0
           fi
           [ -f "$state/fingerprint" ] && [ "$now" = "$(cat "$state/fingerprint")" ] && return 0
@@ -142,7 +142,7 @@ let
         # the repo's is newer
         if [ $force = 0 ] && moved; then
           echo "nxsecrets: secrets.age changed in the repo since this machine last had it;" >&2
-          echo "  nxsecrets unpack first (or nxsecrets pack --force to put yours over it)" >&2
+          echo "  nx secrets unpack first (or nx secrets pack --force to put yours over it)" >&2
           return 1
         fi
         # a missing file would drop out of the repo for every machine
@@ -167,7 +167,7 @@ let
         fi
         if [ "''${#gone[@]}" -gt 0 ]; then
           echo "nxsecrets: ''${gone[*]} missing here, so secrets.age left as it is;" >&2
-          echo "  nxsecrets unpack gets it back, nxsecrets pack --force drops it from the repo" >&2
+          echo "  nx secrets unpack gets it back, nx secrets pack --force drops it from the repo" >&2
           [ $only_changed = 1 ] && return 0
           return 1
         fi
@@ -197,14 +197,14 @@ let
         done
         if [ ! -f "$enc" ]; then
           [ $only_changed = 1 ] && return 0
-          echo "nxsecrets: no $enc yet (nxsecrets init sets it up)" >&2
+          echo "nxsecrets: no $enc yet (nx secrets init sets it up)" >&2
           return 1
         fi
         if [ $only_changed = 1 ]; then
           [ -f "$state/repo" ] && [ "$(sha "$enc")" = "$(cat "$state/repo")" ] && return 0
           # no passphrase prompt during nxpull
           if ! key_ok; then
-            echo "nxsecrets: secrets.age changed: nxsecrets unpack for the new weather key / birthdays"
+            echo "nxsecrets: secrets.age changed: nx secrets unpack for the new weather key / birthdays"
             return 0
           fi
         fi
@@ -238,7 +238,7 @@ let
                 echo "  $f: yours is newer, kept (nxpush puts it in the repo)"
               else
                 echo "  $f: kept yours (changed here and in the repo; nxpush puts yours in the repo,"
-                echo "    nxsecrets unpack --replace takes the repo's)"
+                echo "    nx secrets unpack --replace takes the repo's)"
               fi
               new+="$f $prev"$'\n'
               continue
@@ -268,8 +268,8 @@ let
 
       init() {
         if [ -f "$lock" ]; then
-          echo "nxsecrets: already set up: nxsecrets unpack on a new machine," >&2
-          echo "  nxsecrets rekey for a new key and passphrase" >&2
+          echo "nxsecrets: already set up: nx secrets unpack on a new machine," >&2
+          echo "  nx secrets rekey for a new key and passphrase" >&2
           return 1
         fi
         [ -n "$(fingerprint)" ] || { echo "nxsecrets: none of ''${files[*]} here yet" >&2; return 1; }
@@ -281,11 +281,11 @@ let
       rekey() {
         # needs the current files and key
         if moved; then
-          echo "nxsecrets: secrets.age changed in the repo; nxsecrets unpack first" >&2
+          echo "nxsecrets: secrets.age changed in the repo; nx secrets unpack first" >&2
           return 1
         fi
         if ! key_ok; then
-          echo "nxsecrets: this machine doesn't have the current key; nxsecrets unpack first" >&2
+          echo "nxsecrets: this machine doesn't have the current key; nx secrets unpack first" >&2
           echo "  (forgot the passphrase? rekey from a machine that's unpacked before)" >&2
           return 1
         fi
@@ -301,7 +301,7 @@ let
         pack) shift; pack "$@" ;;
         unpack) shift; unpack "$@" ;;
         *)
-          echo "usage: nxsecrets init | unpack [--replace] | pack [--force] | rekey" >&2
+          echo "usage: nx secrets init | unpack [--replace] | pack [--force] | rekey" >&2
           echo "  files: ''${files[*]} (in your home folder)" >&2
           exit 1
           ;;
@@ -310,5 +310,5 @@ let
   };
 in
 {
-  home.packages = [ nxsecrets ];
+  nx.tools.secrets = nxsecrets;
 }

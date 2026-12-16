@@ -25,5 +25,5 @@ GIT_SSH_COMMAND='ssh -i /home/pc/.ssh/id_ed25519' "${g[@]}" push
 # pc's own builds to the cache, for the other hosts (only where the
 # cachix token is)
 if [ -f ~/.config/cachix/cachix.dhall ]; then
-  nxcache || echo "nxpush: pushed, but the cache upload failed (run nxcache)"
+  nxcache || echo "nxpush: pushed, but the cache upload failed (run nx cache)"
 fi

@@ -17,7 +17,7 @@ die() { echo "nxnewhost: $*" >&2; exit 1; }
 problem=""
 stop() { if [ "$dry" = yes ]; then problem=$*; else die "$*"; fi; }
 dry=no
-usage() { die "usage: nxnewhost <name> | --dry [<name>] | --import <file>"; }
+usage() { die "usage: nx host <name> | --dry [<name>] | --import <file>"; }
 
 valid_name() {
   [[ "$1" =~ ^[a-z][a-z0-9-]{0,62}$ ]] && [ "$1" != generic ]
@@ -338,7 +338,7 @@ tar -czf "$HOME/$name-host.tar.gz" -C "$nixos" "hosts/$name"
 echo
 echo "nxnewhost: this machine is now '$name'. To share it:"
 echo "  nxpush, or send ~/$name-host.tar.gz to a machine that can push"
-echo "  and run nxnewhost --import <file> there"
+echo "  and run nx host --import <file> there"
 if [ "$nvidia_used" = yes ]; then
   echo "Reboot to move from nouveau to the NVIDIA driver."
 fi

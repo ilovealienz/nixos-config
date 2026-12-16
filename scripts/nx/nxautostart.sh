@@ -5,10 +5,10 @@ dir="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
 delays=(0 5 10 15 20 30)
 
 usage() {
-  echo "usage: nxautostart                    list them"
-  echo "       nxautostart add [APP [SECS]]   start APP at login, SECS after (default 5)"
-  echo "       nxautostart delay [APP [SECS]] change its delay"
-  echo "       nxautostart rm [APP]           stop starting it"
+  echo "usage: nx autostart                    list them"
+  echo "       nx autostart add [APP [SECS]]   start APP at login, SECS after (default 5)"
+  echo "       nx autostart delay [APP [SECS]] change its delay"
+  echo "       nx autostart rm [APP]           stop starting it"
   exit 1
 }
 
@@ -109,7 +109,7 @@ case "${1:-}" in
     shopt -s nullglob
     files=("$dir"/*.desktop)
     if [ ${#files[@]} -eq 0 ]; then
-      echo "nothing starts at login (nxautostart add)"
+      echo "nothing starts at login (nx autostart add)"
       exit 0
     fi
     for f in "${files[@]}"; do

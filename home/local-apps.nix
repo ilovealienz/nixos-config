@@ -11,7 +11,7 @@ let
 
   # Keeps GitHub release binaries in ~/.bin up to date (sha256-checked,
   # versions in ~/.bin/.versions: name, release key, installed file's sha256).
-  # Runs at login, daily, and on nxapps.
+  # Runs at login, daily, and on nx apps.
   fetchApps = pkgs.writeShellApplication {
     name = "local-apps-fetch";
     runtimeInputs = with pkgs; [ curl jq patchelf coreutils util-linux networkmanager libnotify ];
@@ -134,9 +134,8 @@ let
   };
 in
 {
-  # nxapps: check for updates now
-  home.packages = [ fetchApps ];
-  programs.zsh.shellAliases.nxapps = "local-apps-fetch";
+  # nx apps: check for updates now
+  nx.tools.apps = fetchApps;
 
   systemd.user.services.local-apps = {
     Unit.Description = "Download local app binaries into ~/.bin";
