@@ -40,9 +40,9 @@ wait
 
 fail=0
 for h in "${hosts[@]}"; do
-  # what nix said besides its dirty-tree and busy-cache notes: the error,
-  # or warnings
-  said=$({ grep -Ev "^warning: Git tree|^error \(ignored\): SQLite database .* is busy" "$tmp/$h.err" || true; } |
+  # what nix said besides its dirty-tree, busy-cache and fetch-lock notes:
+  # the error, or warnings
+  said=$({ grep -Ev "^warning: Git tree|^error \(ignored\): SQLite database .* is busy|^waiting for another Nix process to finish fetching input" "$tmp/$h.err" || true; } |
     tail -20 | sed 's/^/  /')
   if [ "$(cat "$tmp/$h.rc")" = 0 ]; then
     echo "✓ $h"
