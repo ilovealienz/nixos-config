@@ -1,0 +1,47 @@
+# Known vulnerabilities in the Rust crates and in the Go standard library
+# the Go tools build with. Weekly too, so new advisories show up without a push.
+name: audit
+on:
+  push:
+    paths:
+      - '**/Cargo.lock'
+      - '**/go.mod'
+      - 'flake.lock'
+      - '.github/workflows/audit.yml'
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: cargo audit
+        run: |
+          fail=0
+          for l in $(git ls-files '*Cargo.lock'); do
+            echo "== $l"
+            nix shell --inputs-from . nixpkgs#cargo-audit -c cargo-audit audit -f "$l" || fail=1
+          done
+          exit "$fail"
+
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: govulncheck
+        run: |
+          fail=0
+          for d in $(git ls-files '*go.mod'); do
+            d=$(dirname "$d")
+            echo "== $d"
+            (cd "$d" && nix shell --inputs-from "$GITHUB_WORKSPACE" nixpkgs#go nixpkgs#govulncheck -c govulncheck ./...) || fail=1
+          done
+          exit "$fail"
