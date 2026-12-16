@@ -223,7 +223,8 @@ let
             [ -n "$prev" ] && new+="$f $prev"$'\n'
             continue
           fi
-          [ -e "$tmp/$f" ] || continue
+          # only plain files from the archive
+          if [ ! -f "$tmp/$f" ] || [ -L "$tmp/$f" ]; then continue; fi
           theirs=$(sha "$tmp/$f")
           if [ -e "$f" ]; then
             mine=$(sha "$f")

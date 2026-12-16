@@ -1,5 +1,6 @@
 # nxupdate: the newest packages (flake inputs), rebuild, then the flatpaks
-sudo nix flake update --flake /etc/nixos
+nxown
+nix flake update --flake /etc/nixos
 
 # Spotifast isn't in nixpkgs: pkgs/spotifast.nix moves to its newest release
 spotifast() {
@@ -20,7 +21,7 @@ spotifast() {
     echo "spotifast $new: no Linux build yet, staying on $cur"
     return 0
   fi
-  sudo sed -i -e "s|^  version = \"$cur\";|  version = \"$new\";|" \
+  sed -i -e "s|^  version = \"$cur\";|  version = \"$new\";|" \
     -e "s|^    hash = \"sha256-[^\"]*\";|    hash = \"$hash\";|" "$f"
   echo "spotifast $cur -> $new"
 }

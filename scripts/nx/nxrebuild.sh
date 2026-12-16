@@ -1,21 +1,22 @@
 # nxrebuild: rebuild and switch this machine
 nixos=/etc/nixos
+nxown
 
 # your colors.json as local-theme.json: staged so the flake sees it, never
 # committed (no colors.json: theme.nix's defaults)
 src=~/.config/theme/colors.json
 dst=$nixos/local-theme.json
 if [ -f "$src" ]; then
-  cmp -s "$src" "$dst" || sudo install -m 644 "$src" "$dst"
-  sudo git -C "$nixos" add -f local-theme.json
+  cmp -s "$src" "$dst" || install -m 644 "$src" "$dst"
+  git -C "$nixos" add -f local-theme.json
 elif [ -e "$dst" ]; then
-  sudo git -C "$nixos" rm -q --cached --ignore-unmatch local-theme.json
-  sudo rm -f "$dst"
+  git -C "$nixos" rm -q --cached --ignore-unmatch local-theme.json
+  rm -f "$dst"
 fi
 
 # the generic host's hardware config: likewise staged, never committed
 if [ -e "$nixos/hosts/generic/hardware-configuration.nix" ]; then
-  sudo git -C "$nixos" add -f hosts/generic/hardware-configuration.nix
+  git -C "$nixos" add -f hosts/generic/hardware-configuration.nix
 fi
 # without one the flake sees, this machine would build against the eval stub
 hw="hosts/$(hostname)/hardware-configuration.nix"
@@ -23,11 +24,6 @@ if ! git -C "$nixos" ls-files --error-unmatch "$hw" >/dev/null 2>&1; then
   echo "nxrebuild: git doesn't see $nixos/$hw (git add it)" >&2
   exit 1
 fi
-# files written with sudo (git, patches) back to you, so they can be edited
-# and nix can write flake.lock changes into .git
-sudo find "$nixos" ! -user "$(id -un)" \
-  -exec chown -h "$(id -un):$(id -gn)" {} +
-
 # nh: a build tree while building, then what changed (packages added,
 # removed, upgraded) before switching; it uses sudo itself. Activation
 # output (units restarted or failed) shown too, as nixos-rebuild did

@@ -11,7 +11,8 @@ let
 
   # Keeps GitHub release binaries in ~/.bin up to date (sha256-checked,
   # versions in ~/.bin/.versions: name, release key, installed file's sha256).
-  # Runs at login, daily, and on nx apps.
+  # Runs at login, daily, and on nx apps. Nothing is installed unchecked:
+  # offline keeps what's there; a bad download fails the run.
   fetchApps = pkgs.writeShellApplication {
     name = "local-apps-fetch";
     runtimeInputs = with pkgs; [ curl jq patchelf coreutils util-linux networkmanager libnotify ];
@@ -22,6 +23,14 @@ let
       # one run at a time
       exec 9>"$bin/.lock"
       flock 9
+      # set by a download that failed its checks (not by being offline)
+      failed=0
+      bad() {
+        rm -f "$part"
+        echo "$name: $1, not installed" >&2
+        notify-send -a apps "$name not installed" "$1" 2>/dev/null || true
+        failed=1
+      }
 
       nm-online -q -t 60 || echo "network not up yet, trying anyway" >&2
 
@@ -51,29 +60,29 @@ let
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null) \
             || ! jq -e '.tag_name and (.assets | type == "array")' >/dev/null 2>&1 <<<"$json"; then
-          # offline, rate-limited, or a wifi login page
+          # offline, rate-limited, or a wifi login page: nothing to check a download against
           if [ -f "$dest" ] && [ -z "$damaged" ]; then
             echo "$name: can't check for updates, keeping it" >&2
-            return 0
+          else
+            echo "$name: can't reach GitHub to check it, trying again later" >&2
           fi
-          json=""
+          return 0
         fi
-        if [ -n "$json" ]; then
-          url=$(jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .browser_download_url' <<<"$json")
-          digest=$(jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .digest // empty' <<<"$json")
-          key=$(jq -r --arg a "$asset" '.tag_name as $t | .assets[] | select(.name == $a)
-            | (.digest // ($t + "@" + .updated_at))' <<<"$json")
-          if [ -z "$url" ]; then
-            echo "$name: the latest release has no $asset" >&2
-            return 0
-          fi
-          if [ -f "$dest" ] && [ "$(have "$name")" = "$key" ]; then
-            # from before sums were kept
-            [ -z "$(sum "$name")" ] && remember "$name" "$key" "$(sha "$dest")"
-            [ -z "$damaged" ] && return 0
-          fi
-        else
-          url="https://github.com/$repo/releases/latest/download/$asset" digest="" key=""
+        url=$(jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .browser_download_url' <<<"$json")
+        digest=$(jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .digest // empty' <<<"$json")
+        if [ -z "$url" ]; then
+          echo "$name: the latest release has no $asset" >&2
+          return 0
+        fi
+        if [[ $digest != sha256:* ]]; then
+          bad "GitHub gave no sha256 for it"
+          return 0
+        fi
+        key=$digest
+        if [ -f "$dest" ] && [ "$(have "$name")" = "$key" ]; then
+          # from before sums were kept
+          [ -z "$(sum "$name")" ] && remember "$name" "$key" "$(sha "$dest")"
+          [ -z "$damaged" ] && return 0
         fi
 
         # give up if stalled (under 1 kB/s for a minute)
@@ -83,23 +92,20 @@ let
           echo "$name: couldn't download" >&2
           return 0
         fi
-        if [ -n "$digest" ] && [ "sha256:$(sha "$part")" != "$digest" ]; then
-          rm -f "$part"
-          echo "$name: download doesn't match its sha256, not installed" >&2
+        if [ "sha256:$(sha "$part")" != "$digest" ]; then
+          bad "the download doesn't match its sha256"
           return 0
         fi
         # must be an ELF binary
         if [ "$(head -c 4 "$part" | od -An -tx1 | tr -d ' \n')" != 7f454c46 ]; then
-          rm -f "$part"
-          echo "$name: the download isn't a Linux program, not installed" >&2
+          bad "the download isn't a Linux program"
           return 0
         fi
         # static binaries have no interpreter and need no patching
         if patchelf --print-interpreter "$part" >/dev/null 2>&1; then
           if ! patchelf --set-interpreter ${glibcPath} "$@" "$part" ||
              [ "$(patchelf --print-interpreter "$part" 2>/dev/null)" != ${glibcPath} ]; then
-            rm -f "$part"
-            echo "$name: couldn't patch it for NixOS, not installed" >&2
+            bad "couldn't patch it for NixOS"
             return 0
           fi
         fi
@@ -112,8 +118,7 @@ let
         # a running copy keeps going; the next start gets the new one
         mv "$part" "$dest"
         sync "$bin"
-        # without a key (fetched unchecked), the next check fetches it again
-        remember "$name" "''${key:-unchecked}" "$(sha "$dest")"
+        remember "$name" "$key" "$(sha "$dest")"
         local tag
         tag=$(jq -r '.tag_name // empty' <<<"$json" 2>/dev/null || true)
         if [ -n "$damaged" ]; then
@@ -130,6 +135,7 @@ let
       update uwuplsplay ilovealienz/uwuplsplay uwuplsplay-linux
       update stremio-cliuwu ilovealienz/stremio-cliuwu stremio-cliuwu-linux-amd64
       update zipline-upload ilovealienz/my-zipline-uploader zipline-upload --set-rpath ${rpath}
+      exit "$failed"
     '';
   };
 in

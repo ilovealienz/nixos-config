@@ -1,9 +1,10 @@
 # nxpush [--no-check] [message]: check every host, commit and push
 # (never the generic host's hardware config or local-theme.json)
-g=(sudo -E git -C /etc/nixos)
+g=(git -C /etc/nixos)
 skip=(-- . ':(exclude)hosts/generic/hardware-configuration.nix' ':(exclude)local-theme.json')
 check=1
 if [ "${1:-}" = --no-check ]; then check=0; shift; fi
+nxown
 
 # changed secrets into secrets.age; stops if the repo's is newer
 nxsecrets pack --if-changed || { echo "nxpush: not pushed"; exit 1; }
@@ -20,7 +21,7 @@ fi
 if ! "${g[@]}" diff --cached --quiet "${skip[@]}"; then
   "${g[@]}" commit -q -m "${1:-update}" "${skip[@]}"
 fi
-GIT_SSH_COMMAND='ssh -i /home/pc/.ssh/id_ed25519' "${g[@]}" push
+GIT_SSH_COMMAND="ssh -i $HOME/.ssh/id_ed25519" "${g[@]}" push
 
 # pc's own builds to the cache, for the other hosts (only where the
 # cachix token is)

@@ -16,7 +16,11 @@
 
   users.groups.libvirtd.members = [ "pc" ];
 
-  networking.firewall.trustedInterfaces = [ "virbr0" ];
+  # guests get DHCP and DNS from the host, nothing else of it
+  networking.firewall.interfaces.virbr0 = {
+    allowedUDPPorts = [ 53 67 ];
+    allowedTCPPorts = [ 53 ];
+  };
 
   systemd.services.libvirtd-default-net = {
     after = [ "libvirtd.service" ];

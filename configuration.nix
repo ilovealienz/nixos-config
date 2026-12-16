@@ -47,11 +47,10 @@
   programs.ssh.knownHosts."github.com".publicKey =
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl";
 
-  # Firewall
+  # Firewall: LocalSend (Minecraft: hosts/pc/shared.nix; elsewhere nx port 25567)
   networking.firewall = {
-    # LocalSend (53317), Minecraft (25567)
-    allowedTCPPorts = [ 53317 25567 ];
-    allowedUDPPorts = [ 53317 25567 ];
+    allowedTCPPorts = [ 53317 ];
+    allowedUDPPorts = [ 53317 ];
   };
 
   # Timezone & locale

@@ -49,6 +49,10 @@
   # Sunshine game streaming
   services.sunshine.openFirewall = true;
 
+  # Minecraft server
+  networking.firewall.allowedTCPPorts = [ 25567 ];
+  networking.firewall.allowedUDPPorts = [ 25567 ];
+
   fileSystems."/mnt/Shared" = {
     device = "/dev/disk/by-label/Shared";
     fsType = "auto";

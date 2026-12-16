@@ -266,9 +266,9 @@ import_host() {
   for n in default.nix hardware-configuration.nix monitors.nix; do
     grep -qx "hosts/$name/$n" <<<"$list" || die "$file has no hosts/$name/$n"
   done
-  sudo tar -xzf "$file" -C "$nixos" --no-same-owner --no-same-permissions "hosts/$name"
-  sudo chown -R "$(id -un):$(id -gn)" "$nixos/hosts/$name"
-  sudo git -C "$nixos" add "hosts/$name"
+  nxown
+  tar -xzf "$file" -C "$nixos" --no-same-owner --no-same-permissions "hosts/$name"
+  git -C "$nixos" add "hosts/$name"
   echo "nxnewhost: added hosts/$name"
   nxcheck || die "nxcheck failed: fix hosts/$name, or remove it"
   echo "nxnewhost: push it with nxpush"
@@ -320,19 +320,19 @@ trap 'rm -rf "$tmp"' EXIT
 default_nix "$name" >"$tmp/default.nix"
 monitors_nix "$name" >"$tmp/monitors.nix"
 sudo nixos-generate-config --show-hardware-config | tee "$tmp/hardware-configuration.nix" >/dev/null
-sudo install -d "$dir"
-sudo install -m 644 "$tmp/default.nix" "$tmp/monitors.nix" "$tmp/hardware-configuration.nix" "$dir/"
-sudo chown -R "$(id -un):$(id -gn)" "$dir"
-sudo git -C "$nixos" add "hosts/$name"
+nxown
+install -d "$dir"
+install -m 644 "$tmp/default.nix" "$tmp/monitors.nix" "$tmp/hardware-configuration.nix" "$dir/"
+git -C "$nixos" add "hosts/$name"
 echo "nxnewhost: wrote hosts/$name"
 
 nxcheck || die "nxcheck failed. Fix hosts/$name and switch with: nh os switch $nixos -H $name
-  or remove it (sudo git -C $nixos rm -rqf hosts/$name) and run nxnewhost again"
+  or remove it (git -C $nixos rm -rqf hosts/$name) and run nx host again"
 NH_SHOW_ACTIVATION_LOGS=1 nh os switch "$nixos" -H "$name"
 
 # this machine no longer uses the generic host's hardware config
-sudo git -C "$nixos" rm -q --cached --ignore-unmatch hosts/generic/hardware-configuration.nix
-sudo rm -f "$nixos/hosts/generic/hardware-configuration.nix"
+git -C "$nixos" rm -q --cached --ignore-unmatch hosts/generic/hardware-configuration.nix
+rm -f "$nixos/hosts/generic/hardware-configuration.nix"
 
 tar -czf "$HOME/$name-host.tar.gz" -C "$nixos" "hosts/$name"
 echo

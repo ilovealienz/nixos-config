@@ -6,7 +6,6 @@ set -uo pipefail
 
 REPO="https://github.com/ilovealienz/nixos-config"
 NIXOS_DIR="/etc/nixos"
-TMP_CLONE="/tmp/nixos-config-clone"
 USER_NAME="pc"
 # what install says and the build's output, kept for after a failed build
 LOG="/var/log/nixos-bootstrap.log"
@@ -134,12 +133,12 @@ install() {
     nix-shell -p git --run "bash -s" <<EOF || { err "clone failed"; return 1; }
 set -euo pipefail
 shopt -s dotglob
-rm -rf '$TMP_CLONE'
-git clone '$REPO' '$TMP_CLONE'
+tmp=\$(mktemp -d)
+git clone '$REPO' "\$tmp/repo"
 mkdir -p '$backup'
 mv '$NIXOS_DIR'/* '$backup'/ 2>/dev/null || true
-mv '$TMP_CLONE'/* '$NIXOS_DIR'/
-rmdir '$TMP_CLONE'
+mv "\$tmp"/repo/* '$NIXOS_DIR'/
+rm -rf "\$tmp"
 git config --global --add safe.directory '$NIXOS_DIR'
 EOF
     ok "cloned (old config backed up to $backup)"
@@ -302,6 +301,11 @@ flatpaks() {
   else
     err "Sonora didn't install: 3) flatpaks in the menu to try again"
   fi
+  # less than they ask for: Sonora reads the music folder, not everything;
+  # ProtonUp-Qt can't edit shell startup files or run commands outside its sandbox
+  "$fp" override --system --nofilesystem=host --filesystem=xdg-music:ro io.github.nolight132.sonora
+  "$fp" override --system --nofilesystem='~/.zshrc' --nofilesystem='~/.bashrc' --nofilesystem='~/.kshrc' \
+    --nofilesystem='~/.config/fish/fish_variables' --no-talk-name=org.freedesktop.Flatpak net.davidotek.pupgui2
   photocraft
 }
 

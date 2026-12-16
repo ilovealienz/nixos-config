@@ -230,6 +230,17 @@ pub fn kind(path: &str) -> Kind {
     }
 }
 
+/// a regular file (not a link) whose real path is inside the repo: safe to
+/// hand back with sudo chown
+pub fn ownable(root: &Path, path: &Path) -> bool {
+    let regular = std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file());
+    let inside = match (root.canonicalize(), path.canonicalize()) {
+        (Ok(r), Ok(p)) => p.starts_with(r),
+        _ => false,
+    };
+    regular && inside
+}
+
 /// this process's uid and gid, from /proc
 pub fn own_ids() -> Option<(u32, u32)> {
     let s = std::fs::read_to_string("/proc/self/status").ok()?;
@@ -289,6 +300,26 @@ mod tests {
         assert_eq!(kind("README.md"), Kind::Text);
         assert_eq!(kind("bootstrap.sh"), Kind::Shell);
         assert_eq!(kind("LICENSE"), Kind::Other);
+    }
+
+    #[test]
+    fn only_regular_files_inside() {
+        let d = std::env::temp_dir().join(format!("nxedit-own-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let root = d.join("repo");
+        let out = d.join("outside");
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(root.join("sub/a.nix"), "").unwrap();
+        std::fs::write(out.join("secret"), "").unwrap();
+        std::os::unix::fs::symlink(out.join("secret"), root.join("link")).unwrap();
+        std::os::unix::fs::symlink(&out, root.join("dirlink")).unwrap();
+        assert!(ownable(&root, &root.join("sub/a.nix")));
+        assert!(!ownable(&root, &root.join("link")));
+        assert!(!ownable(&root, &root.join("dirlink/secret")));
+        assert!(!ownable(&root, &root.join("sub")));
+        assert!(!ownable(&root, &root.join("missing")));
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

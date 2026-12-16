@@ -35,6 +35,7 @@
     ./power.nix
     ./extract.nix
     ./spotifast.nix
+    ./sonora.nix
     ./prism-theme.nix
     ./yazi.nix
   ];

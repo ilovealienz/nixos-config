@@ -1,0 +1,65 @@
+# On every push: every host evaluates, pc's home config builds (all own
+# packages, with their tests and each script's shellcheck), and the rest
+# is linted. Runs on GitHub's machines only.
+name: check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  hosts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: evaluate every host
+        run: |
+          fail=0
+          for h in $(nix eval --raw .#nixosConfigurations --apply 'c: builtins.concatStringsSep " " (builtins.attrNames c)'); do
+            if nix eval --raw ".#nixosConfigurations.$h.config.system.build.toplevel.drvPath" >/dev/null; then
+              echo "✓ $h"
+            else
+              echo "✗ $h"; fail=1
+            fi
+          done
+          exit "$fail"
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          # pc's own builds (nxcache), so only changed ones compile here
+          extra_nix_config: |
+            extra-substituters = https://ilovealienz.cachix.org
+            extra-trusted-public-keys = ilovealienz.cachix.org-1:H3R3T8L2Qcg6geX5xbLKQm6RkKKC0L7D65Y3hlrIdgw=
+      - name: build pc's home config
+        run: nix build --no-link -L .#nixosConfigurations.pc.config.home-manager.users.pc.home.activationPackage
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: shellcheck the scripts Nix doesn't build
+        run: nix shell --inputs-from . nixpkgs#shellcheck -c shellcheck bootstrap.sh scripts/urlopen
+      - name: go vet
+        run: |
+          for d in pkgs/nxshortcuts pkgs/window-picker; do
+            (cd "$d" && nix shell --inputs-from ../.. nixpkgs#go -c go vet ./...)
+          done
+      - name: clippy
+        run: |
+          for t in $(git ls-files '*Cargo.toml'); do
+            d=$(dirname "$t")
+            echo "== $d"
+            (cd "$d" && nix shell --inputs-from "$GITHUB_WORKSPACE" nixpkgs#cargo nixpkgs#rustc nixpkgs#clippy nixpkgs#gcc \
+              -c cargo clippy --locked --all-targets -- -D warnings)
+          done

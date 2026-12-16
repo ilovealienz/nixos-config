@@ -330,23 +330,32 @@ impl App {
             .filter(|e| !e.trim().is_empty())
             .unwrap_or_else(|| "nvim".into());
         let ids = repo::own_ids();
-        let result = Self::suspended(term, || {
-            // written with sudo (a pull, a patch): yours again first, so it saves
+        let root = self.repo.root.clone();
+        let (taken, result) = Self::suspended(term, || {
+            // written with sudo (a pull, a patch): yours again first, so it saves;
+            // never a link or anything outside the repo
+            let mut taken = true;
             if file.foreign
                 && let Some((u, g)) = ids
             {
-                let _ = Command::new("sudo")
-                    .arg("chown")
-                    .arg(format!("{u}:{g}"))
-                    .arg(&path)
-                    .status();
+                taken = repo::ownable(&root, &path)
+                    && Command::new("sudo")
+                        .arg("chown")
+                        .arg("-h")
+                        .arg(format!("{u}:{g}"))
+                        .arg("--")
+                        .arg(&path)
+                        .status()
+                        .is_ok_and(|s| s.success());
             }
             let mut words = editor.split_whitespace();
             let prog = words.next().unwrap_or("nvim");
-            Command::new(prog).args(words).arg(&path).status()
+            (taken, Command::new(prog).args(words).arg(&path).status())
         });
         if let Err(e) = result {
             self.message = Some((format!("couldn't start {editor}: {e}"), true));
+        } else if !taken {
+            self.message = Some((format!("{} is still root's: saving may fail", file.path), true));
         }
         self.reload();
         Ok(())
@@ -383,13 +392,19 @@ impl App {
         };
         let root = self.repo.root.clone();
         let ok = Self::suspended(term, || {
-            Command::new("sudo")
-                .arg("git")
-                .arg("-C")
-                .arg(&root)
-                .args(["add", "-f", "--", target.trim_end_matches('/')])
-                .status()
-                .is_ok_and(|s| s.success())
+            let add = |sudo: bool| {
+                let mut c = Command::new(if sudo { "sudo" } else { "git" });
+                if sudo {
+                    c.arg("git");
+                }
+                c.arg("-C")
+                    .arg(&root)
+                    .args(["add", "-f", "--", target.trim_end_matches('/')])
+                    .status()
+                    .is_ok_and(|s| s.success())
+            };
+            // as you; with sudo only when something of git's is still root's
+            add(false) || add(true)
         });
         self.message = Some(if ok {
             (format!("staged {target}"), false)

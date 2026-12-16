@@ -52,13 +52,15 @@ let
   inherit (config.nx) tools;
 
   # the ones others call by name get passed along
-  nxrebuild = nx "nxrebuild" [ pkgs.diffutils ];
+  # each starts with nxown, then runs git and nix as you
+  nxown = nx "nxown" [ pkgs.findutils ];
+  nxrebuild = nx "nxrebuild" [ pkgs.diffutils nxown ];
   nxcheck = nx "nxcheck" [ pkgs.coreutils pkgs.gnused pkgs.gnugrep pkgs.gawk ];
   nxcache = nx "nxcache" [ ];
   nxsearch = nx "nxsearch" [ pkgs.nix-search-tv pkgs.fzf pkgs.gnused ];
-  nxupdate = nx "nxupdate" [ pkgs.procps pkgs.jq nxrebuild tools.steam-rpc-games ];
-  nxpush = nx "nxpush" [ nxcheck nxcache tools.secrets ];
-  nxpull = nx "nxpull" [ nxrebuild tools.secrets ];
+  nxupdate = nx "nxupdate" [ pkgs.procps pkgs.jq nxown nxrebuild tools.steam-rpc-games ];
+  nxpush = nx "nxpush" [ nxown nxcheck nxcache tools.secrets ];
+  nxpull = nx "nxpull" [ nxown nxrebuild tools.secrets ];
 
   flag = value: desc: { kind = "flag"; inherit value desc; };
   text = label: attrs: { kind = "text"; inherit label; } // attrs;
@@ -91,7 +93,7 @@ let
     ]; }
     { name = "setup"; commands = [
       { name = "host"; bin = nx "nxnewhost" [ pkgs.pciutils pkgs.util-linux pkgs.jq pkgs.gnutar pkgs.gzip
-          pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.coreutils nxcheck nxpush ];
+          pkgs.gawk pkgs.gnused pkgs.gnugrep pkgs.coreutils nxown nxcheck nxpush ];
         desc = "Make a generic machine a host of its own";
         usage = " <name> | --dry [<name>] | --import <file>";
         fields = [

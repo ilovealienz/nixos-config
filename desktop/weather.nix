@@ -32,9 +32,10 @@ let c = osConfig.theme.colors; in
       mkdir -p "$(dirname "$CACHE")"
 
       if [ ! -f "$CACHE" ] || [ "$(( $(date +%s) - $(stat -c %Y "$CACHE") ))" -gt "$CACHE_AGE" ]; then
-        ${pkgs.curl}/bin/curl -sf --max-time 10 \
-          "https://api.openweathermap.org/data/2.5/weather?lat=$LAT&lon=$LON&appid=$KEY&units=$UNITS" \
-          -o "$CACHE.tmp" && mv "$CACHE.tmp" "$CACHE"
+        # the URL (with the key) on stdin, not in curl's arguments
+        printf 'url = "https://api.openweathermap.org/data/2.5/weather?lat=%s&lon=%s&appid=%s&units=%s"\n' \
+          "$LAT" "$LON" "$KEY" "$UNITS" |
+          ${pkgs.curl}/bin/curl -sf --max-time 10 -K - -o "$CACHE.tmp" && mv "$CACHE.tmp" "$CACHE"
       fi
 
       [ -f "$CACHE" ] || { echo '{"text":"","tooltip":"unavailable"}'; exit 0; }

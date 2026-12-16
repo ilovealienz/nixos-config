@@ -53,7 +53,7 @@ in
     settings.general.inhibit_screensaver = 0;
   };
 
-  # ports opened in hosts/pc/default.nix
+  # ports opened in hosts/pc/shared.nix
   services.sunshine = {
     enable = true;
     autoStart = false;
