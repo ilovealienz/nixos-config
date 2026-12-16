@@ -77,7 +77,7 @@ let
     ]; }
     { name = "App placement"; note = "unless turned off in the layout menu (Super+Alt+P)"; items = [
       (k [ "1" ] "LibreWolf, Brave, Firefox" "")
-      (k [ "2" ] "Cider, Spotifast, Spotify, Signal, Vesktop" "")
+      (k [ "2" ] "Sonora, Spotifast, Spotify, Signal, Vesktop" "")
       (k [ "3" ] "mpv" "")
       (k [ "4" ] "kitty, foot" "")
       (k [ "5" ] "Yazi, Thunar" "")

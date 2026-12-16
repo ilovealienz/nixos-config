@@ -1,6 +1,6 @@
 # nxautostart: apps started at login on this machine (~/.config/autostart),
 # each after its own delay. Without APP, add, delay and rm pick in fuzzel.
-# APP is its .desktop name (sh.cider.Cider, signal); part of one lists matches.
+# APP is its .desktop name (io.github.nolight132.sonora, signal); part of one lists matches.
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
 delays=(0 5 10 15 20 30)
 
