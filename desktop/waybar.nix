@@ -113,7 +113,7 @@ in
       modules-left = [ "sway/workspaces" ];
       modules-center = [ "sway/window" ];
       # msqu.nix and birthdays.nix add theirs first; custom/layout: placement.nix
-      modules-right = [ "custom/rec" "group/tray" "cpu" "memory" "pulseaudio" "network" "custom/weather" "clock" "battery" "pulseaudio#mic" "custom/layout" "custom/dnd" "custom/awake" ];
+      modules-right = [ "custom/rec" "group/tray" "cpu" "memory" "pulseaudio" "network" "custom/weather" "clock" "battery" "custom/layout" "pulseaudio#mic" "custom/dnd" "custom/awake" ];
 
       "sway/workspaces" = {
         disable-scroll = true;
