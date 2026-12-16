@@ -83,14 +83,59 @@ outputs() {
 }
 
 monitors_nix() {
-  local name=$1
+  local name=$1 key mode pos scale transform i
+  local -a keys=() lines=()
+  # the main (focused) screen first, then left to right: how sway knows it
+  # (make, model and serial when that's unique and plain, else the port),
+  # mode, position from 0 0, scale, rotation
+  while IFS=$'\t' read -r key mode pos scale transform; do
+    keys+=("$key")
+    lines+=("        \"$key\" = { mode = \"$mode\"; position = \"$pos\"; scale = \"$scale\";${transform:+ transform = \"$transform\";} };")
+  done < <(outputs | jq -r '
+    [.[] | select(.active)] as $o
+    | ($o | map(.rect.x) | min) as $x0 | ($o | map(.rect.y) | min) as $y0
+    | [$o[] | "\(.make) \(.model) \(.serial)"] as $ids
+    | $o | sort_by((if .focused then 0 else 1 end), .rect.x, .rect.y) | .[]
+    | "\(.make) \(.model) \(.serial)" as $id
+    | (if ([$ids[] | select(. == $id)] | length) == 1
+          and ($id | test("^Unknown Unknown|[\"'"'"'\\\\$]") | not)
+       then $id else .name end) as $key
+    | [$key,
+       "\(.current_mode.width)x\(.current_mode.height)"
+         + (if .current_mode.refresh > 0 then "@\(.current_mode.refresh / 1000)Hz" else "" end),
+       "\(.rect.x - $x0) \(.rect.y - $y0)", "\(.scale)",
+       (if .transform != "normal" then .transform else "" end)]
+    | @tsv')
+
   echo "# imported by hosts/$name/default.nix"
   echo "{ ... }:"
   echo "{"
-  echo "  wayland.windowManager.sway.config.output = {"
-  outputs | jq -r '.[] | select(.active) |
-    "    \"\(.name)\" = { mode = \"\(.current_mode.width)x\(.current_mode.height)\(if .current_mode.refresh > 0 then "@\(.current_mode.refresh / 1000)Hz" else "" end)\"; position = \"\(.rect.x) \(.rect.y)\"; scale = \"\(.scale)\";"
-    + (if .transform != "normal" then " transform = \"\(.transform)\";" else "" end) + " };"'
+  echo "  wayland.windowManager.sway = {"
+  echo "    config = {"
+  echo "      # by make, model and serial where that's unique: cable order doesn't matter"
+  echo "      output = {"
+  [ ${#lines[@]} -eq 0 ] || printf '%s\n' "${lines[@]}"
+  echo "      };"
+  if [ ${#keys[@]} -gt 1 ]; then
+    echo "      workspaceOutputAssign = ["
+    for i in "${!keys[@]}"; do
+      echo "        { workspace = \"$((i + 1))\"; output = \"${keys[i]}\"; }"
+    done
+    echo "      ];"
+  fi
+  echo "    };"
+  if [ ${#keys[@]} -gt 1 ]; then
+    local focus=""
+    # the main screen last, so it ends up focused
+    for ((i = ${#keys[@]} - 1; i >= 0; i--)); do
+      focus+="${focus:+; }focus output \"${keys[i]}\"; workspace $((i + 1))"
+    done
+    echo ""
+    echo "    extraConfig = ''"
+    echo "      # each screen starts on its own workspace"
+    echo "      exec swaymsg '$focus'"
+    echo "    '';"
+  fi
   echo "  };"
   echo "}"
 }

@@ -62,7 +62,5 @@ in
     (nx "nxdisplay" [ nwg-displays util-linux jq ])
     (nx "nxautostart" [ coreutils gnused gnugrep gawk fuzzel ])
     (nx "nxnewhost" [ pciutils util-linux jq gnutar gzip gawk gnused gnugrep coreutils ])
-    # temporary: slow boot debugging
-    (nx "nxdebug" [ procps diffutils less ])
   ];
 }

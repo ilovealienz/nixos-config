@@ -10,7 +10,7 @@
 
   hardware.nvidia.open = true;
 
-  home-manager.users.pc.imports = [ ./monitors.nix ];
+  home-manager.users.pc.imports = [ ../pc/monitors.nix ];
 
   # other disks, not mounted:
   # fileSystems."/mnt/1.8TB" = { device = "/dev/disk/by-label/1.8TB"; fsType = "auto"; options = [ "nosuid" "nodev" "nofail" "x-gvfs-show" ]; };

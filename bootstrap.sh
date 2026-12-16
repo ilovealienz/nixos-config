@@ -35,9 +35,13 @@ err()  { echo "${R}!!!${X} $*"; log "!!! $*"; }
 # ─────────────────────────────────────────────────────────────────────
 # install
 # ─────────────────────────────────────────────────────────────────────
-# git as root on the pc-owned checkout
+# git as root on the pc-owned checkout (from nixpkgs until the first build)
 rgit() {
-  nix-shell -p git --run "git -c safe.directory='$NIXOS_DIR' -C '$NIXOS_DIR' $*"
+  if command -v git >/dev/null; then
+    git -c safe.directory="$NIXOS_DIR" -C "$NIXOS_DIR" "$@"
+  else
+    nix-shell -p git --run "git -c safe.directory=$(printf %q "$NIXOS_DIR") -C $(printf %q "$NIXOS_DIR") $(printf '%q ' "$@")"
+  fi
 }
 
 # every file staged, so the flake sees them, and the generic host's
@@ -143,7 +147,7 @@ EOF
 
   # what's about to be built, and any changes not committed
   echo
-  say "config at: $(rgit log -1 --format="'%h %s (%cr)'" 2>/dev/null)"
+  say "config at: $(rgit log -1 --format='%h %s (%cr)' 2>/dev/null)"
   local changed
   # (not the generic host's hardware config or local theme: staged, never committed)
   changed=$(rgit status --porcelain 2>/dev/null | grep -vcE '(hosts/generic/hardware-configuration\.nix|local-theme\.json)$')
@@ -179,6 +183,11 @@ EOF
     return 1
   fi
   ok "built and switched"
+
+  # the installer's channels: unused with flakes, and NixOS warns about them
+  rm -rf /root/.nix-defexpr/channels /nix/var/nix/profiles/per-user/root/channels \
+    /nix/var/nix/profiles/per-user/root/channels-*-link
+  export NIX_PATH=nixpkgs=flake:nixpkgs
 
   # users created by nix have no password — set one or you can't log in
   echo
