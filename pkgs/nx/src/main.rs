@@ -7,11 +7,10 @@
 //!        nx --list                              the commands
 //!        nx --complete                          name:description, for zsh
 
-mod fuzzy;
 mod manifest;
-mod theme;
 mod ui;
 
+use nxtui::{fuzzy, theme};
 use manifest::Command;
 use ratatui::style::Color;
 use std::os::unix::process::CommandExt;

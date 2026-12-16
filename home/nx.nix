@@ -15,12 +15,19 @@ let
   # the theme's colours, for nx, nxedit and nxgs
   colors = pkgs.writeText "nx-colors.json" (builtins.toJSON osConfig.theme.colors);
 
-  nxeditBin = pkgs.rustPlatform.buildRustPackage {
-    pname = "nxedit";
+  # nx, nxedit and nxgs (../pkgs/<name>), with the code they share in ../pkgs/nxtui
+  tui = name: pkgs.rustPlatform.buildRustPackage {
+    pname = name;
     version = "1.0.0";
-    src = ../pkgs/nxedit;
-    cargoLock.lockFile = ../pkgs/nxedit/Cargo.lock;
+    src = lib.fileset.toSource {
+      root = ../pkgs;
+      fileset = lib.fileset.unions [ ../pkgs/${name} ../pkgs/nxtui ];
+    };
+    sourceRoot = "source/${name}";
+    cargoLock.lockFile = ../pkgs/${name}/Cargo.lock;
   };
+
+  nxeditBin = tui "nxedit";
   # bat for the preview (a theme change only rebuilds this wrapper)
   nxedit = pkgs.runCommand "nxedit" {
     nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
@@ -32,12 +39,7 @@ let
   '';
 
   # games and apps in gamescope at a set size (../pkgs/nxgs/)
-  nxgsBin = pkgs.rustPlatform.buildRustPackage {
-    pname = "nxgs";
-    version = "1.0.0";
-    src = ../pkgs/nxgs;
-    cargoLock.lockFile = ../pkgs/nxgs/Cargo.lock;
-  };
+  nxgsBin = tui "nxgs";
   nxgs = pkgs.runCommand "nxgs" {
     nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
     meta.mainProgram = "nxgs";
@@ -166,12 +168,7 @@ let
     commands = map (c: removeAttrs c [ "bin" ] // { program = lib.getExe c.bin; }) g.commands;
   }) groups));
 
-  nxBin = pkgs.rustPlatform.buildRustPackage {
-    pname = "nx";
-    version = "1.0.0";
-    src = ../pkgs/nx;
-    cargoLock.lockFile = ../pkgs/nx/Cargo.lock;
-  };
+  nxBin = tui "nx";
   nxMenu = pkgs.runCommand "nx" {
     nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
     meta.mainProgram = "nx";

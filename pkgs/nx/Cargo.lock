@@ -379,8 +379,16 @@ dependencies = [
 name = "nx"
 version = "1.0.0"
 dependencies = [
+ "nxtui",
  "ratatui",
  "serde_json",
+]
+
+[[package]]
+name = "nxtui"
+version = "1.0.0"
+dependencies = [
+ "ratatui",
 ]
 
 [[package]]

@@ -380,6 +380,14 @@ dependencies = [
 name = "nxedit"
 version = "1.0.0"
 dependencies = [
+ "nxtui",
+ "ratatui",
+]
+
+[[package]]
+name = "nxtui"
+version = "1.0.0"
+dependencies = [
  "ratatui",
 ]
 

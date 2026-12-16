@@ -94,12 +94,6 @@
     ELECTRON_OZONE_PLATFORM_HINT = "auto";
   };
 
-  # shell aliases for generic browser names
-  environment.shellAliases = {
-    chromium-browser = "flatpak run com.brave.Browser";
-    x-www-browser = "flatpak run io.gitlab.librewolf-community";
-  };
-
   # User
   users.users.pc = {
     isNormalUser = true;
@@ -142,7 +136,7 @@
     dates = [ "weekly" ];
   };
 
-  # weekly cleanup, keeping the last 3 generations (nxclean runs it now)
+  # weekly cleanup, keeping the last 3 generations (nx clean runs it now)
   programs.nh = {
     enable = true;
     clean = {

@@ -6,6 +6,7 @@ rust-version = "1.88"
 
 [dependencies]
 ratatui = { version = "0.30", default-features = false, features = ["crossterm", "layout-cache"] }
+nxtui = { path = "../nxtui" }
 
 [profile.release]
 strip = true

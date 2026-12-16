@@ -9,11 +9,10 @@
 
 mod apps;
 mod entry;
-mod fuzzy;
 mod outputs;
 mod run;
-mod theme;
 
+use nxtui::{fuzzy, theme};
 use entry::{Entry, Runs, Window};
 use outputs::Output;
 use ratatui::DefaultTerminal;

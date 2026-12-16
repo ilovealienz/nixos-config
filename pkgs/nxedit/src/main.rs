@@ -7,11 +7,10 @@
 //!   FILE  the theme's colours as JSON (theme.nix's names)
 
 mod ansi;
-mod fuzzy;
 mod repo;
 mod rows;
-mod theme;
 
+use nxtui::{fuzzy, theme};
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Constraint, Layout, Position, Rect};
