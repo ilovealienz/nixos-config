@@ -48,6 +48,17 @@ let
         echo "$1 $2 $3" >> "$state"
       }
 
+      # patched for a loader or libraries this system no longer uses
+      # (they go once an upgrade's old generations are collected)
+      stale() {
+        local f=$1; shift
+        # static binaries have no interpreter
+        patchelf --print-interpreter "$f" >/dev/null 2>&1 || return 1
+        [ "$(patchelf --print-interpreter "$f")" != ${glibcPath} ] && return 0
+        [ "''${1:-}" = --set-rpath ] && [ "$(patchelf --print-rpath "$f")" != "$2" ] && return 0
+        return 1
+      }
+
       # app, owner/repo, asset name, patchelf options
       update() {
         local name=$1 repo=$2 asset=$3; shift 3
@@ -55,6 +66,21 @@ let
         # changed since it was installed
         if [ -f "$dest" ] && [ -n "$(sum "$name")" ] && [ "$(sha "$dest")" != "$(sum "$name")" ]; then
           damaged=1
+        fi
+        # intact but pointing at old paths: patch it again, no download needed
+        if [ -f "$dest" ] && [ -z "$damaged" ] && [ -n "$(have "$name")" ] && stale "$dest" "$@"; then
+          cp "$dest" "$part"
+          if patchelf --set-interpreter ${glibcPath} "$@" "$part" && ! stale "$part" "$@"; then
+            sync "$part"
+            mv "$part" "$dest"
+            sync "$bin"
+            remember "$name" "$(have "$name")" "$(sha "$dest")"
+            echo "$name: patched for this system's current libraries"
+          else
+            rm -f "$part"
+            echo "$name: couldn't patch it for the current libraries" >&2
+            failed=1
+          fi
         fi
         if ! json=$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 30 \
             -H "Accept: application/vnd.github+json" \

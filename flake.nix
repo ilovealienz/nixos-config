@@ -37,17 +37,19 @@
       { nixpkgs.overlays = [ veyamoox.overlays.default ]; }
       {
         nixpkgs.overlays = [
-          (_: _: {
-            # without its optional extras: the local Cowork VM (QEMU), Node,
-            # and fallbacks for other desktops
+          (final: _: {
+            # with the local Cowork VM (the same QEMU and virtiofsd as
+            # libvirt), without Node and the fallbacks for other desktops
             claude-desktop = claude-desktop.packages.${system}.default.override {
-              qemu = null; virtiofsd = null; OVMF = null; nodejs = null;
-              imagemagick = null; ydotool = null; gjs = null;
+              inherit (final) qemu virtiofsd OVMF;
+              nodejs = null; imagemagick = null; ydotool = null; gjs = null;
             };
           })
         ];
       }
       sc0710.nixosModules.default
+      # its TPM access option (programs/dev.nix)
+      claude-desktop.nixosModules.default
     ];
 
     mkHost = { hostname, extraModules ? [] }:
