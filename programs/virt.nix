@@ -2,6 +2,15 @@
 
 {
   programs.virt-manager.enable = true;
+  # the VM display never grabs the keyboard or mouse, so sway's keys always
+  # work (the Windows key and Alt+Tab stay with sway)
+  programs.virt-manager.package = pkgs.symlinkJoin {
+    name = "virt-manager";
+    paths = [ pkgs.virt-manager ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = "wrapProgram $out/bin/virt-manager --set SPICE_NOGRAB 1";
+    meta.mainProgram = "virt-manager";
+  };
 
   virtualisation.libvirtd = {
     enable = true;
