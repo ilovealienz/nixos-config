@@ -3,10 +3,10 @@
 { stdenv, lib, fetchurl, autoPatchelfHook, makeWrapper, pipewire, alsa-lib, dbus, libxkbcommon, wayland, libGL }:
 stdenv.mkDerivation rec {
   pname = "spotifast";
-  version = "0.18.0";
+  version = "0.19.0";
   src = fetchurl {
     url = "https://github.com/crmne/spotifast/releases/download/v${version}/spotifast-v${version}-x86_64-unknown-linux-gnu.tar.gz";
-    hash = "sha256-5cMPEJWXjAYW91mg7WC5wmoYR4jw1Ln3Xfo32OcpUQA=";
+    hash = "sha256-zNhdOfwfiaAdUq0c/bn/g5WSw4xvzDblVvSwsPL4Kwk=";
   };
   nativeBuildInputs = [ autoPatchelfHook makeWrapper ];
   buildInputs = [ pipewire alsa-lib stdenv.cc.cc.lib ];

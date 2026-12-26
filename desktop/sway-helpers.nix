@@ -27,26 +27,35 @@ let
 
   # Steam games Discord doesn't know: Steam id -> a Discord app made for it
   # (discord.com/developers, named after the game). The rest come from
-  # Discord's game list, fetched by steam-rpc-games (nxupdate runs it).
+  # Discord's game list, fetched by steam-rpc-games (nxupdate runs it);
+  # games it has under another name than Steam's are matched by name.
   steamGames = {
     # "4691990" = "";  # A Weird Game About Sausage
   };
 
-  # Discord's game list as "<steam id> <discord app id>" lines
+  # Discord's game list as "<steam id> <discord app id>" lines, and as
+  # "<discord app id> <lowercased name>" for names only one game has
   steamRpcGames = pkgs.writeShellApplication {
     name = "steam-rpc-games";
     runtimeInputs = [ pkgs.coreutils pkgs.curl pkgs.jq ];
     text = ''
-      out="''${XDG_STATE_HOME:-$HOME/.local/state}/steam-rpc/discord-games"
-      mkdir -p "$(dirname "$out")"
-      if curl -sfL --max-time 60 https://discord.com/api/v9/applications/detectable \
-          | jq -r '[.[] | .id as $d | (.third_party_skus // [])[]
+      dir="''${XDG_STATE_HOME:-$HOME/.local/state}/steam-rpc"
+      out="$dir/discord-games" names="$dir/discord-names" all="$dir/detectable.tmp"
+      mkdir -p "$dir"
+      if curl -sfL --max-time 60 -o "$all" https://discord.com/api/v9/applications/detectable \
+          && jq -r '[.[] | .id as $d | (.third_party_skus // [])[]
               | select(.distributor == "steam") | "\(.id) \($d)"] | unique | .[]' \
-          > "$out.tmp" && [ -s "$out.tmp" ]; then
+            "$all" > "$out.tmp" && [ -s "$out.tmp" ] \
+          && jq -r '[.[] | {id, n: ((.name // "") | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ") | ascii_downcase)}
+              | select(.n != "" and (.id | test("^[0-9]+$")))]
+              | group_by(.n) | map(select(length == 1) | .[0]) | .[] | "\(.id) \(.n)"' \
+            "$all" > "$names.tmp" && [ -s "$names.tmp" ]; then
         mv "$out.tmp" "$out"
-        echo "steam-rpc: $(wc -l < "$out") Steam games Discord knows"
+        mv "$names.tmp" "$names"
+        rm -f "$all"
+        echo "steam-rpc: $(wc -l < "$out") Steam games Discord knows, $(wc -l < "$names") names"
       else
-        rm -f "$out.tmp"
+        rm -f "$out.tmp" "$names.tmp" "$all"
         echo "steam-rpc: couldn't fetch Discord's game list" >&2
         exit 1
       fi
@@ -186,7 +195,8 @@ in
 
   # the game list on the first rebuild; nxupdate refreshes it
   home.activation.steamRpcGames = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -s "''${XDG_STATE_HOME:-$HOME/.local/state}/steam-rpc/discord-games" ]; then
+    rpcDir="''${XDG_STATE_HOME:-$HOME/.local/state}/steam-rpc"
+    if [ ! -s "$rpcDir/discord-games" ] || [ ! -s "$rpcDir/discord-names" ]; then
       run ${lib.getExe steamRpcGames} || true
     fi
   '';
