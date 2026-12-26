@@ -29,6 +29,7 @@
     ./shortcuts.nix
     ./msqu.nix
     ./theme-edit.nix
+    ./guide.nix
     ./popout.nix
     ./session.nix
     ./awake.nix

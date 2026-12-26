@@ -162,6 +162,8 @@ let
         note = "switches between PulseAudio and ALSA";
         fields = [ (text "bottle" { placeholder = "pick"; }) ]; }
       { name = "keys"; bin = tools.keys; desc = "Keyboard shortcuts and commands"; note = "Super+/"; }
+      { name = "guide"; bin = tools.guide; desc = "Getting started with this config";
+        note = "opens in the browser, in the theme's colours"; }
     ]; }
   ];
 
