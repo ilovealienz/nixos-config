@@ -106,6 +106,8 @@
   home-manager.backupFileExtension = "backup";
   # an old .backup no longer blocks activation
   home-manager.overwriteBackup = true;
+  # its dconf step at boot runs on a temporary bus; gvfs started there leaves a dead ~/.gvfs
+  systemd.services.home-manager-pc.environment.GIO_USE_VFS = "local";
 
   # Unfree packages
   nixpkgs.config.allowUnfree = true;

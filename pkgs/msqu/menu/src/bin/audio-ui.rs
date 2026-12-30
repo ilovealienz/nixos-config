@@ -4,13 +4,13 @@
 //!   FILE: msqu's config ("color NAME HEX" lines)
 //!   ITEMS: "GROUP<tab>LABEL<tab>FLAGS" lines; consecutive lines with the
 //!   same GROUP share a row under that title (an empty GROUP: no title).
-//!   FLAGS: "cur" (in use), "muted"
+//!   FLAGS: "cur" (in use), "muted", "noise" (noise filter on)
 //!   N: the item that starts selected
 //!   TEXT: a line above the rows (what's in use)
 //!   --list: one item per line instead (Up/Down), only Enter and Esc
 //!
-//! Prints what was chosen, by item number: "pick N", "hide N", "reset N" or
-//! "rename N NAME". Esc prints nothing and exits 1.
+//! Prints what was chosen, by item number: "pick N", "hide N", "reset N",
+//! "noise N" or "rename N NAME". Esc prints nothing and exits 1.
 
 use msqu_ui::{model, term};
 use term::{BOLD, Key, Pal, RESET, cut, width};
@@ -22,6 +22,7 @@ struct Item {
     label: String,
     cur: bool,
     muted: bool,
+    noise: bool,
 }
 
 struct Group {
@@ -52,7 +53,12 @@ fn parse(input: &str) -> (Vec<Item>, Vec<Group>) {
             groups.push(Group { title: group, items: Vec::new() });
         }
         groups.last_mut().unwrap().items.push(items.len());
-        items.push(Item { label, cur: flags.contains(&"cur"), muted: flags.contains(&"muted") });
+        items.push(Item {
+            label,
+            cur: flags.contains(&"cur"),
+            muted: flags.contains(&"muted"),
+            noise: flags.contains(&"noise"),
+        });
     }
     (items, groups)
 }
@@ -128,7 +134,8 @@ impl Ui {
                 let mark = if it.cur { "● " } else { "" };
                 let name = cut(&it.label, CELL);
                 let tag = if it.muted { " muted" } else { "" };
-                let w = width(mark) + width(&name) + width(tag) + 2;
+                let ntag = if it.noise { " filter" } else { "" };
+                let w = width(mark) + width(&name) + width(tag) + width(ntag) + 2;
                 if used > 0 && used + 1 + w > inner {
                     lines.push(std::mem::take(&mut line));
                     used = 0;
@@ -144,6 +151,9 @@ impl Ui {
                 if it.muted {
                     line += &format!("{}{tag}", p.red);
                 }
+                if it.noise {
+                    line += &format!("{}{ntag}", p.green);
+                }
                 line += &format!(" {RESET}{}", p.bg);
                 used += w;
             }
@@ -155,7 +165,7 @@ impl Ui {
         let hint = match &self.naming {
             None if self.list => format!("{}enter: choose · esc: back", p.muted),
             Some(name) => format!("{}new name: {}{name}{}▏ {}enter: save · esc: cancel", p.fg, p.bright, p.accent, p.muted),
-            None => format!("{}{}", p.muted, cut("enter: switch (current mic: mute) · r rename · h hide · x reset name", inner)),
+            None => format!("{}{}", p.muted, cut("enter: switch/mute · n noise filter · r rename · h hide · x reset name", inner)),
         };
         lines.push(hint);
 
@@ -279,6 +289,10 @@ fn main() {
                     result = Some(format!("reset {n}"));
                     break 'outer;
                 }
+                Key::Char('n') => {
+                    result = Some(format!("noise {n}"));
+                    break 'outer;
+                }
                 Key::Char('r') => ui.naming = Some(String::new()),
                 _ => {}
             }
@@ -307,7 +321,7 @@ mod tests {
         let mut u = ui("output\tSpeakers\tcur\noutput\tHeadphones\t\noutput\tHDMI\t\n\
                         input\tYeti\tcur,muted\ninput\tCam\t\n\tshow hidden (1)\t\n");
         assert_eq!(u.groups.len(), 3);
-        assert!(u.items[3].cur && u.items[3].muted);
+        assert!(u.items[3].cur && u.items[3].muted && !u.items[3].noise);
         u.select(2);
         assert_eq!(u.at, (0, 2));
         u.down();
@@ -338,6 +352,14 @@ mod tests {
         assert_eq!(u.selected(), 2);
         u.up();
         assert_eq!(u.selected(), 1);
+    }
+
+    #[test]
+    fn noise_flag() {
+        let (items, _) = parse("input\tYeti\tcur,noise\ninput\tCam\tnoise,muted\ninput\tElgato\t\n");
+        assert!(items[0].cur && items[0].noise && !items[0].muted);
+        assert!(!items[1].cur && items[1].noise && items[1].muted);
+        assert!(!items[2].noise);
     }
 
     #[test]

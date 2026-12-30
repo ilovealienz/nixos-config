@@ -24,7 +24,7 @@ let
       (k [ "Super" "R" ] "App launcher" "fuzzel")
       (k [ "Super" "Shift" "R" ] "Run a command" "wmenu-run")
       (k [ "Super" ";" ] "Emoji picker" "Enter types it, Shift+Enter copies it")
-      (k [ "Super" "Shift" "A" ] "Audio menu" "outputs, mics, mute, hide, rename")
+      (k [ "Super" "Shift" "A" ] "Audio menu" "outputs, mics, mute, noise filter, hide, rename")
       (k [ "Super" "Shift" "P" ] "Power menu" "profile, battery limit; or click the battery")
       (k [ "Super" "Alt" "P" ] "Layout menu" "master stack or dwindle, with or without app placement; or click the layout symbol")
       (k [ "Super" "/" ] "This list" "")
@@ -117,7 +117,9 @@ let
     ]; }
     { name = "Audio menu"; note = "inside Super+Shift+A"; items = [
       (k [ "Enter" ] "Make it the default" "audio moves with it; on the current mic: mute")
-      (k [ "Shift" "Enter" ] "Device options" "hide, rename, reset name")
+      (k [ "N" ] "Noise filter" "on a mic: RNNoise on or off, off by default")
+      (k [ "R" ] "Rename" "X resets the name")
+      (k [ "H" ] "Hide" "Enter on show hidden brings it back")
     ]; }
     { name = "Emoji picker"; note = "inside Super+;"; items = [
       (k [ "Enter" ] "Type it into the window" "")
