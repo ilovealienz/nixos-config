@@ -3,4 +3,4 @@
 set +o pipefail
 nix-search-tv print \
   | fzf --ansi --reverse --query "${1:-}" --preview 'nix-search-tv preview {}' \
-  | sed 's|nixpkgs/||'
+  | sed 's|^nixpkgs/ *||'
