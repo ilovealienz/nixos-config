@@ -8,7 +8,9 @@
 //! Saves colors.json (variant, changed colours, icons, wallpaper) for
 //! nxrebuild to apply.
 
+mod generate;
 mod icons;
+mod matugen;
 mod preview;
 mod theme;
 mod wallpaper;
@@ -64,6 +66,19 @@ struct App {
     thumb_tex: HashMap<PathBuf, Result<egui::TextureHandle, String>>,
     /// the folder being typed in to add
     new_folder: String,
+    /// palettes made from a wallpaper: the picture, and per palette its
+    /// accent and colours (dark, light), or why there are none
+    wall_colours: Option<(PathBuf, Result<Vec<WallColours>, String>)>,
+    /// how much contrast they're made with
+    wall_contrast: generate::Contrast,
+    /// ours, or matugen's (Material You)
+    wall_matugen: bool,
+}
+
+/// a palette made from the wallpaper
+struct WallColours {
+    accent: Rgb,
+    colours: [Vec<(String, Rgb)>; 2],
 }
 
 /// what the left panel shows
@@ -421,6 +436,224 @@ impl eframe::App for App {
 }
 
 impl App {
+    /// the wallpaper shown now: the picked image, its copy if the image is
+    /// gone, or the config's default
+    fn wall_now(&self) -> PathBuf {
+        match &self.theme.wallpaper {
+            Some(w) if Path::new(&w.from).exists() => PathBuf::from(&w.from),
+            Some(_) => wallpaper::copy_path(&self.json),
+            None => self.default_wall(),
+        }
+    }
+
+    /// up to four palettes from a picture, each shaped like the default
+    /// preset's (theme.nix's palettes)
+    fn wall_palettes(&self, file: &Path) -> Result<Vec<WallColours>, String> {
+        let img = image::open(file).map_err(|e| format!("can't read {}: {e}", file.display()))?;
+        let template = &self.theme.presets[0].colours;
+        let accent_of = |colours: &[Vec<(String, Rgb)>; 2], or| {
+            colours[self.theme.variant]
+                .iter()
+                .find(|(n, _)| n == "accent")
+                .map_or(or, |(_, c)| *c)
+        };
+        if self.wall_matugen {
+            let seeds = matugen::seeds(&img);
+            if seeds.is_empty() {
+                return Err("no clear colour in this picture: your colours stay".into());
+            }
+            return Ok(seeds
+                .into_iter()
+                .map(|s| {
+                    let colours = [0, 1].map(|v| {
+                        matugen::palette(&template[v], &self.theme.derived, s, self.wall_contrast)
+                    });
+                    WallColours {
+                        accent: accent_of(&colours, matugen::rgb(s)),
+                        colours,
+                    }
+                })
+                .collect());
+        }
+        let picture = generate::clusters(&generate::sample(&img), 128);
+        let accents = generate::accents(&picture, 4);
+        if accents.is_empty() {
+            return Err("no clear colour in this picture: your colours stay".into());
+        }
+        let make = |a, lift| {
+            let colours = [0, 1].map(|v| {
+                generate::palette(
+                    &template[v],
+                    &self.theme.derived,
+                    a,
+                    &picture,
+                    lift,
+                    self.wall_contrast,
+                )
+            });
+            WallColours {
+                accent: accent_of(&colours, generate::rgb(a)),
+                colours,
+            }
+        };
+        let mut out = Vec::new();
+        for a in accents {
+            let kept = make(a, false);
+            // a muddy yellow-green: offered as it is and lifted
+            let lifted = make(a, true);
+            let differs = lifted.colours != kept.colours;
+            out.push(kept);
+            if differs {
+                out.push(lifted);
+            }
+        }
+        Ok(out)
+    }
+
+    /// "colours from this wallpaper": the palettes to click, under the
+    /// picked wallpaper
+    fn wall_colours_list(&mut self, ui: &mut egui::Ui, l: Look) {
+        let now = self.wall_now();
+        ui.add_space(8.0);
+        let made = matches!(&self.wall_colours, Some((p, _)) if *p == now);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("style").size(11.5).color(col(l.muted)));
+            for (m, name, tip) in [
+                (
+                    false,
+                    "ours",
+                    "your theme's look, tinted by the wallpaper; red, orange... take \
+                     the wallpaper's own version when it has one",
+                ),
+                (
+                    true,
+                    "matugen",
+                    "Material You (tonal spot), the same colours `matugen image` gives",
+                ),
+            ] {
+                let r = ui
+                    .selectable_label(self.wall_matugen == m, name)
+                    .on_hover_text(tip);
+                if r.clicked() && self.wall_matugen != m {
+                    self.wall_matugen = m;
+                    if made {
+                        self.wall_colours = Some((now.clone(), self.wall_palettes(&now)));
+                    }
+                }
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("contrast").size(11.5).color(col(l.muted)));
+            for (c, name, tip) in [
+                (
+                    generate::Contrast::Theme,
+                    "as your theme",
+                    "at least the contrast of the default colours",
+                ),
+                (
+                    generate::Contrast::High,
+                    "high",
+                    "Material's medium contrast: text at least 11:1, accent 7:1; \
+                     ours also darkens the backgrounds (lightens in light)",
+                ),
+            ] {
+                let r = ui
+                    .selectable_label(self.wall_contrast == c, name)
+                    .on_hover_text(tip);
+                if r.clicked() && self.wall_contrast != c {
+                    self.wall_contrast = c;
+                    // the palettes shown are made again
+                    if made {
+                        self.wall_colours = Some((now.clone(), self.wall_palettes(&now)));
+                    }
+                }
+            }
+        });
+        let r = ui
+            .add_enabled(!made, egui::Button::new("colours from this wallpaper"))
+            .on_hover_text(
+                "up to four palettes, each around a colour that stands out in the picture; \
+                 click one to try it, dark and light",
+            );
+        if r.clicked() {
+            let made = self.wall_palettes(&now);
+            self.wall_colours = Some((now.clone(), made));
+        }
+        let Some((file, made)) = &self.wall_colours else {
+            return;
+        };
+        if *file != now {
+            return;
+        }
+        let options = match made {
+            Ok(o) => o,
+            Err(e) => {
+                ui.label(RichText::new(e).size(11.5).color(col(l.muted)));
+                return;
+            }
+        };
+        let v = self.theme.variant;
+        let mut pick = None;
+        ui.horizontal_wrapped(|ui| {
+            for (i, o) in options.iter().enumerate() {
+                let c = |n: &str| {
+                    o.colours[v]
+                        .iter()
+                        .find(|(k, _)| k == n)
+                        .map_or([128; 3], |(_, c)| *c)
+                };
+                let (rect, r) =
+                    ui.allocate_exact_size(egui::vec2(64.0, 40.0), egui::Sense::click());
+                let p = ui.painter();
+                p.rect_filled(rect, 3.0, col(c("bg")));
+                let inner = rect.shrink(5.0);
+                let (top, bottom) = inner.split_top_bottom_at_fraction(0.5);
+                p.rect_filled(top, 2.0, col(o.accent));
+                p.text(
+                    bottom.left_center(),
+                    egui::Align2::LEFT_CENTER,
+                    "Aa",
+                    egui::FontId::proportional(12.0),
+                    col(c("fg")),
+                );
+                let on = self.theme.entries().all(|e| {
+                    (0..2).all(|x| {
+                        o.colours[x]
+                            .iter()
+                            .all(|(n, c)| *n != e.name || *c == e.color[x])
+                    })
+                });
+                if on || r.hovered() {
+                    p.rect_stroke(
+                        rect,
+                        3.0,
+                        egui::Stroke::new(
+                            if on { 3.0 } else { 1.0 },
+                            col(if on { l.accent } else { l.fg }),
+                        ),
+                        egui::StrokeKind::Outside,
+                    );
+                }
+                if r.on_hover_text(format!("accent #{}", theme::hex(o.accent)))
+                    .clicked()
+                    && !on
+                {
+                    pick = Some(i);
+                }
+            }
+        });
+        if let Some(i) = pick {
+            let colours = options[i].colours.clone();
+            self.theme.apply_colours(&colours);
+            self.find.clear();
+            self.refresh();
+            self.status = (
+                "colours from the wallpaper: Save to keep them, Undo all to go back".into(),
+                false,
+            );
+        }
+    }
+
     /// the config's own wallpaper, used when none is picked
     fn default_wall(&self) -> PathBuf {
         self.theme_nix.with_file_name("walls").join("1.png")
@@ -541,6 +774,7 @@ impl App {
             }
         }
 
+        self.wall_colours_list(ui, l);
         self.folder_list(ui, l);
 
         let theme_nix = self.theme_nix.clone();
@@ -987,6 +1221,9 @@ fn main() {
         thumbs: None,
         thumb_tex: HashMap::new(),
         new_folder: String::new(),
+        wall_colours: None,
+        wall_contrast: generate::Contrast::Theme,
+        wall_matugen: false,
     };
     app.refresh();
     let options = eframe::NativeOptions {

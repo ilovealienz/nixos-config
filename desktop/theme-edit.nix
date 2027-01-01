@@ -1,12 +1,12 @@
 # theme-edit (nx theme): colours, presets, icons and wallpaper with a live
-# preview.
+# preview; palettes from the wallpaper (ours or matugen's) in its wallpaper tab.
 # Saves ~/.config/theme/colors.json; nxrebuild applies it.
 # Source: ../pkgs/theme-edit/
 { pkgs, lib, ... }:
 let
   themeEdit = pkgs.rustPlatform.buildRustPackage {
     pname = "theme-edit";
-    version = "1.5.0";
+    version = "1.6.0";
     src = ../pkgs/theme-edit;
     cargoLock.lockFile = ../pkgs/theme-edit/Cargo.lock;
     # loaded at runtime

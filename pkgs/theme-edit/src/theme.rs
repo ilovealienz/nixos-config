@@ -563,6 +563,11 @@ impl Theme {
     /// every colour, dark and light, set to preset i's (unsaved)
     pub fn apply_preset(&mut self, i: usize) {
         let colours = self.presets[i].colours.clone();
+        self.apply_colours(&colours);
+    }
+
+    /// every colour named in the lists, dark and light (unsaved)
+    pub fn apply_colours(&mut self, colours: &[Vec<(String, Rgb)>; 2]) {
         for e in self.entries_mut() {
             for (v, list) in colours.iter().enumerate() {
                 if let Some((_, c)) = list.iter().find(|(n, _)| *n == e.name) {
