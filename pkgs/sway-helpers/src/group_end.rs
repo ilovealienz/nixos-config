@@ -7,7 +7,7 @@
 //! binding.
 
 use crate::ipc::{Sway, BINDING_EVENT, WINDOW_EVENT};
-use crate::json::{Node, WindowEvent};
+use crate::json::{Node, WindowEvent, GUEST};
 use crate::{master_stack, trim, Config, STACK};
 use std::collections::HashMap;
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -20,14 +20,51 @@ const GRACE: Duration = Duration::from_secs(10);
 /// a binding's command (Super+g's script, say) has had time to run
 const AFTER_BINDING: Duration = Duration::from_millis(300);
 
+/// Whether group `n`'s one tab holds what tab-split moved in: kept as a tab.
+fn tab_split(n: &Node) -> bool {
+    matches!(n.nodes.as_slice(), [t] if t.nodes.iter().any(|c| c.guest))
+}
+
 /// Tab groups (workspaces aren't groups): id -> (tabs, the first tab).
+/// Not ones left with a tab that tab-split made.
 fn groups(root: &Node) -> HashMap<i64, (usize, i64)> {
     let mut out = HashMap::new();
     root.each(&mut |n| {
-        if n.kind == "con" && (n.layout == "tabbed" || n.layout == "stacked") && !n.nodes.is_empty() {
+        if n.kind == "con" && (n.layout == "tabbed" || n.layout == "stacked") && !n.nodes.is_empty() && !tab_split(n) {
             out.insert(n.id, (n.nodes.len(), n.nodes[0].id));
         }
     });
+    out
+}
+
+/// Splits left holding only what tab-split moved in (what was beside it
+/// closed or moved away): (split, what's in it).
+fn lone_guests(root: &Node) -> Vec<(i64, i64)> {
+    let mut out = Vec::new();
+    root.each(&mut |n| {
+        if let [g] = n.nodes.as_slice() {
+            if n.kind == "con" && (n.layout == "splith" || n.layout == "splitv") && g.guest {
+                out.push((n.id, g.id));
+            }
+        }
+    });
+    out
+}
+
+/// What tab-split moved in that is no longer in a split inside a tab group
+/// (the group was split up, say): marked for nothing.
+fn stale_guests(root: &Node) -> Vec<i64> {
+    fn walk(n: &Node, tab: bool, out: &mut Vec<i64>) {
+        let split = n.kind == "con" && (n.layout == "splith" || n.layout == "splitv");
+        for c in &n.nodes {
+            if c.guest && !(split && tab) {
+                out.push(c.id);
+            }
+            walk(c, n.kind == "con" && (n.layout == "tabbed" || n.layout == "stacked"), out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, false, &mut out);
     out
 }
 
@@ -68,6 +105,8 @@ impl State {
         let root = sway.tree();
         let now = groups(&root);
         let splits = splits(&root, self.master_stack && !master_stack::dwindle_mode());
+        let lone = lone_guests(&root);
+        let stale = stale_guests(&root);
         drop(root);
         trim();
         let t = Instant::now();
@@ -92,7 +131,18 @@ impl State {
             }
         }
         self.splits = splits;
+        for &(s, g) in &lone {
+            if !end_now.iter().any(|e| e.0 == s) {
+                end_now.push((s, g));
+            }
+        }
         self.end(sway, end_now);
+        // no longer beside anything: an ordinary group again
+        let unmark: Vec<String> =
+            lone.iter().map(|&(_, g)| g).chain(stale).map(|g| format!("[con_id={g}] unmark {GUEST}{g}")).collect();
+        if !unmark.is_empty() {
+            sway.run_quiet(&unmark.join("; "));
+        }
     }
 
     /// Removes groups (or split containers), leaving their one tab in their
@@ -176,5 +226,40 @@ pub fn run(cfg: &Config) {
                 st.end_due(&mut sway);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tree(nodes: &str) -> Node {
+        Node::from(format!(r#"{{"id":1,"type":"root","nodes":[{{"id":3,"type":"workspace","name":"1","layout":"splith","nodes":[{nodes}]}}]}}"#).as_bytes())
+            .unwrap()
+    }
+    fn win(id: i64) -> String {
+        format!(r#"{{"id":{id},"type":"con","layout":"none","nodes":[]}}"#)
+    }
+    fn con(id: i64, layout: &str, marked: bool, nodes: &[String]) -> String {
+        let m = if marked { format!(r#""marks":["{GUEST}{id}"],"#) } else { String::new() };
+        format!(r#"{{"id":{id},"type":"con","layout":"{layout}",{m}"nodes":[{}]}}"#, nodes.join(","))
+    }
+
+    #[test]
+    fn what_tab_split_made() {
+        // spotify | chat group, in a tab of a group
+        let chats = con(21, "tabbed", true, &[win(12), win(13)]);
+        let t = tree(&con(20, "tabbed", false, &[con(30, "splith", false, &[win(10), chats.clone()]), win(11)]));
+        assert!(lone_guests(&t).is_empty() && stale_guests(&t).is_empty());
+        assert_eq!(groups(&t).get(&20), Some(&(2, 30)));
+        // the group down to that one tab: kept
+        let t = tree(&con(20, "tabbed", false, &[con(30, "splith", false, &[win(10), chats.clone()])]));
+        assert_eq!(groups(&t).get(&20), None);
+        // spotify gone: the split around the chat group goes, and its mark
+        let t = tree(&con(20, "tabbed", false, &[con(30, "splith", false, std::slice::from_ref(&chats)), win(11)]));
+        assert_eq!(lone_guests(&t), vec![(30, 21)]);
+        // the outer group split up: the mark goes
+        let t = tree(&con(20, "splith", false, &[con(30, "splith", false, &[win(10), chats]), win(11)]));
+        assert_eq!(stale_guests(&t), vec![21]);
     }
 }

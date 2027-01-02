@@ -5,7 +5,7 @@
 let
   windowPicker = pkgs.buildGoModule {
     pname = "window-picker";
-    version = "2.6";
+    version = "2.7";
     src = ../pkgs/window-picker;
     vendorHash = null;   # standard library only
     ldflags = [

@@ -8,6 +8,8 @@
 #                Super+Ctrl+k makes the focused window master, Super+Ctrl+j
 #                rotates them, Super+g groups a window with what's beside it
 #                or splits a group up in the layout
+#   tab-split    Super+Ctrl+g: a music player and chats side by side in
+#                one tab of a group, or back out
 #   attention    XWayland attention requests shown as a count in the title
 #                (Super+u also marks them urgent)
 #   steam-rpc    the Steam game running shown in Discord (Vesktop) under
@@ -24,6 +26,9 @@ let
     # the manager and its VM windows
     vm = [ ".virt-manager-wrapped" "virt-manager" ];
   };
+
+  # what tab-split puts the chat group beside
+  music = [ "spotifast" "io.github.nolight132.sonora" "spotify" ];
 
   # Steam games Discord doesn't know: Steam id -> a Discord app made for it
   # (discord.com/developers, named after the game). The rest come from
@@ -67,7 +72,7 @@ let
 
   swayHelpers = pkgs.rustPlatform.buildRustPackage {
     pname = "sway-helpers";
-    version = "1.8.0";
+    version = "1.9.0";
     src = ../pkgs/sway-helpers;
     cargoLock.lockFile = ../pkgs/sway-helpers/Cargo.lock;   # no dependencies
   };
@@ -205,6 +210,10 @@ in
     "Mod4+Alt+g" = "exec ${lib.getExe groupToggle}";
     "Mod4+Control+k" = "exec ${swayHelpers}/bin/sway-helpers master";
     "Mod4+Control+j" = "exec ${swayHelpers}/bin/sway-helpers rotate";
+    "Mod4+Control+g" = "exec ${swayHelpers}/bin/sway-helpers tab-split ${lib.escapeShellArgs [
+      "--group" "chat=${lib.concatStringsSep "," groups.chat}"
+      "--music" (lib.concatStringsSep "," music)
+    ]}";
     "Mod4+u" = "exec ${lib.getExe urgentToggle}";
 
     "Mod4+f" = "exec ${lib.getExe fsToggle}";

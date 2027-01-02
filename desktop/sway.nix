@@ -6,6 +6,7 @@ let
   mod = "Mod4";
   wmenuRun = "wmenu-run -f 'Inter 13' -N ${c.bg} -n ${c.fg} -S ${c.accent} -s ${c.onAccent}";
   follow = config.my.placementFollow;
+  picker = "floating enable, resize set width 70 ppt height 70 ppt, move position center";
 in
 {
   wayland.windowManager.sway = {
@@ -36,6 +37,8 @@ in
       };
 
       focus.followMouse = true;
+      # Super+number on the workspace you're on goes back to the last one
+      workspaceAutoBackAndForth = true;
 
       input = {
         "type:keyboard" = { xkb_layout = "gb"; };
@@ -76,6 +79,12 @@ in
           criteria = { app_id = "^(kitty|foot)-float$"; }; }
         { command = "floating enable"; criteria = { app_id = "pavucontrol"; }; }
         { command = "floating enable"; criteria = { app_id = "blueman-manager"; }; }
+        # file pickers: 70% of the screen they open on, centred (the portal's,
+        # and apps' own GTK ones, by title or, under XWayland, by role)
+        { command = picker; criteria = { app_id = "^xdg-desktop-portal-gtk$"; }; }
+        { command = picker; criteria = { window_role = "^GtkFileChooserDialog$"; }; }
+        { command = picker;
+          criteria = { title = "^(Open File|Open Files|Open Folder|Select Folder|Save File|Save As|File Upload|Enter name of file to save to…)$"; }; }
       ];
 
       keybindings = {

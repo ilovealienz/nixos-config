@@ -73,7 +73,7 @@ let
     runtimeInputs = [ pkgs.coreutils pkgs.sway ];
     text = ''
       [ "$(readlink "$HOME/.local/state/sway/placement.conf" || true)" = "$HOME/.config/sway/placement-off.conf" ] && exit 0
-      swaymsg -q "workspace number $1"
+      swaymsg -q "workspace --no-auto-back-and-forth number $1"
     '';
   };
 in

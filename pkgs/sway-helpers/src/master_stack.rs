@@ -35,6 +35,14 @@ fn contains(n: &Node, id: i64) -> bool {
     n.id == id || n.nodes.iter().any(|c| contains(c, id))
 }
 
+/// Whether the tiled window `id` is somewhere inside a tab group in `n`
+/// (in a tab, or in a split that is a tab).
+fn in_group(n: &Node, id: i64) -> bool {
+    n.nodes.iter().any(|c| {
+        contains(c, id) && (((n.layout == "tabbed" || n.layout == "stacked") && n.kind == "con") || in_group(c, id))
+    })
+}
+
 /// The container holding the tiled window `id` (a workspace or a con).
 fn parent_of(n: &Node, id: i64) -> Option<&Node> {
     if n.nodes.iter().any(|c| c.id == id) {
@@ -208,6 +216,10 @@ fn dwindle(parent: &Node, id: i64) -> Option<Result<String, i64>> {
 /// into place.
 pub fn command(root: &Node, id: i64, dwindle_mode: bool) -> Option<Plan> {
     let ws = workspace_of(root, id)?;
+    // tab groups are left alone, and what's in their tabs
+    if in_group(ws, id) {
+        return None;
+    }
     let parent = parent_of(ws, id)?;
     let step = (|| if dwindle_mode {
         dwindle(parent, id)
@@ -470,6 +482,10 @@ pub fn rebalance(root: &Node) -> Option<String> {
     // guess: a split above was turned, so sizes here are worked out (even
     // shares) rather than read
     fn walk(n: &Node, w: i32, h: i32, guess: bool, out: &mut Vec<String>) {
+        // tab groups are left alone, and what's in their tabs
+        if n.kind == "con" && (n.layout == "tabbed" || n.layout == "stacked") {
+            return;
+        }
         let mut layout = n.layout.as_str();
         if let [a, _] = n.nodes.as_slice() {
             let want = split_for(w, h);
@@ -486,7 +502,7 @@ pub fn rebalance(root: &Node) -> Option<String> {
                 (false, _) => (c.w, c.h),
                 (true, "splith") => (w / k, h),
                 (true, "splitv") => (w, h / k),
-                (true, _) => (w, h), // tabbed: each tab the whole space
+                (true, _) => (w, h),
             };
             walk(c, cw, ch, guess, out);
         }

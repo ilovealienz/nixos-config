@@ -155,8 +155,17 @@ pub fn run(cfg: &Config) {
             // the split chosen was for the window that had focus
             chosen = false;
         }
-        if ev.change == "move" && cfg.master_stack {
-            moved = Some(ev.container.id);
+        if ev.change == "move" {
+            // a window dropped into a tab group keeps focus, but sway doesn't
+            // switch the group to its tab (when the drop made a new split);
+            // focusing what holds it and back does (focusing it alone, as it
+            // has focus, does nothing)
+            if ev.container.focused && ev.container.is_window() {
+                sway.run_quiet(&format!("[con_id={}] focus; focus parent; focus child", ev.container.id));
+            }
+            if cfg.master_stack {
+                moved = Some(ev.container.id);
+            }
             continue;
         }
         if ev.change == "close" && cfg.master_stack {

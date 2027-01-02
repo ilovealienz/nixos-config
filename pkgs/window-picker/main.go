@@ -282,7 +282,7 @@ func main() {
 				// focus shows it; "scratchpad show" would toggle instead
 				run(c, "[con_id=%d] focus", firstScratch)
 			} else {
-				run(c, "workspace %q", headers[i])
+				run(c, "workspace --no-auto-back-and-forth %q", headers[i])
 			}
 			return
 		}

@@ -13,7 +13,10 @@
 //! `sway-helpers master` and `sway-helpers rotate` (Super+Ctrl+k/j) instead
 //! make the focused window the master, or move every window one place on,
 //! and exit; `sway-helpers group` (Super+g) groups the focused window with
-//! what's beside it, or splits its group up in the layout in use.
+//! what's beside it, or splits its group up in the layout in use;
+//! `sway-helpers tab-split [--group NAME=APP,APP...]... [--music APP,APP...]`
+//! (Super+Ctrl+g) puts a music player and chats side by side in one tab,
+//! or takes them back out.
 //!
 //! Usage: sway-helpers [--group NAME=APP,APP...]... [--title-suffix TEXT]
 //!                     [--steam-game STEAM_ID=DISCORD_ID]...
@@ -28,6 +31,7 @@ mod ipc;
 mod json;
 mod master_stack;
 mod steam_rpc;
+mod tab_split;
 mod x11;
 
 use std::panic::{self, AssertUnwindSafe};
@@ -107,6 +111,25 @@ fn supervise(name: &'static str, cfg: Arc<Config>, feature: fn(&Config)) {
         .unwrap_or_else(|e| die(name, &format!("can't start thread: {e}")));
 }
 
+/// NAME=APP,APP... as a group: its name and lower-cased apps.
+fn parse_group(g: &str) -> (String, Vec<String>) {
+    let (name, list) = g
+        .split_once('=')
+        .filter(|(n, l)| !n.is_empty() && !l.is_empty())
+        .unwrap_or_else(|| usage(&format!("bad group {g:?}, expected NAME=APP,APP...")));
+    let apps = list
+        .split(',')
+        .map(|a| a.trim().to_lowercase())
+        .filter(|a| !a.is_empty())
+        .collect();
+    (name.to_string(), apps)
+}
+
+/// APP,APP... as lower-cased app ids.
+fn parse_apps(list: &str) -> Vec<String> {
+    list.split(',').map(|a| a.trim().to_lowercase()).filter(|a| !a.is_empty()).collect()
+}
+
 fn usage(msg: &str) -> ! {
     eprintln!("sway-helpers: {msg}");
     eprintln!("usage: sway-helpers [--group NAME=APP,APP...]... [--title-suffix TEXT]");
@@ -132,6 +155,25 @@ fn main() {
     };
     let (mut drag, mut group, mut end, mut beside, mut attention, mut steam) = (true, true, true, true, true, true);
     let mut args = std::env::args().skip(1).peekable();
+    if args.peek().is_some_and(|a| a == "tab-split") {
+        args.next();
+        let (mut groups, mut music) = (Vec::new(), Vec::new());
+        while let Some(a) = args.next() {
+            match a.as_str() {
+                "--group" => groups.push(parse_group(&args.next().unwrap_or_else(|| usage("--group needs NAME=APP,APP...")))),
+                "--music" => music.extend(parse_apps(&args.next().unwrap_or_else(|| usage("--music needs APP,APP...")))),
+                other => usage(&format!("unknown argument {other:?}")),
+            }
+        }
+        let mut sway = ipc::Sway::connect("tab-split");
+        let root = sway.tree();
+        let plan = tab_split::plan(&root, &groups, &music);
+        drop(root);
+        if let Some(plan) = plan {
+            tab_split::run(&mut sway, plan);
+        }
+        return;
+    }
     if let Some(one) = args.peek().filter(|a| matches!(a.as_str(), "master" | "rotate" | "group")).cloned() {
         let mut sway = ipc::Sway::connect("sway-helpers");
         let root = sway.tree();
@@ -149,16 +191,7 @@ fn main() {
         match a.as_str() {
             "--group" => {
                 let g = args.next().unwrap_or_else(|| usage("--group needs NAME=APP,APP..."));
-                let (name, list) = g
-                    .split_once('=')
-                    .filter(|(n, l)| !n.is_empty() && !l.is_empty())
-                    .unwrap_or_else(|| usage(&format!("bad group {g:?}, expected NAME=APP,APP...")));
-                let apps = list
-                    .split(',')
-                    .map(|a| a.trim().to_lowercase())
-                    .filter(|a| !a.is_empty())
-                    .collect();
-                cfg.groups.push((name.to_string(), apps));
+                cfg.groups.push(parse_group(&g));
             }
             "--steam-game" => {
                 let g = args.next().unwrap_or_else(|| usage("--steam-game needs STEAM_ID=DISCORD_ID"));

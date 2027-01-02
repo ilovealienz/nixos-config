@@ -222,6 +222,9 @@ impl<'a> Parser<'a> {
 /// floats to make fullscreen: master-stack leaves its floating alone.
 pub const FS_FLOAT: &str = "_fs_float";
 
+/// The start of the mark tab-split puts on what it moved into a tab.
+pub const GUEST: &str = "_tabsplit_";
+
 /// A node of sway's tree: output, workspace, split container or window.
 #[derive(Default)]
 pub struct Node {
@@ -235,9 +238,11 @@ pub struct Node {
     pub window: u32,   // XWayland: the X11 window id, 0 otherwise
     pub focused: bool,
     pub fs_float: bool, // marked by fullscreen-toggle while it floats a game
+    pub guest: bool,    // moved into a tab by tab-split
     pub w: i32,         // rect: size on screen
     pub h: i32,
     pub current: String, // outputs: the workspace shown on it
+    pub focus: Vec<i64>, // children, the one focused last first
     pub nodes: Vec<Node>,          // tiled children
     pub floating_nodes: Vec<Node>, // floating children
 }
@@ -272,7 +277,13 @@ impl Node {
                     Some(())
                 })?,
                 b"marks" => p.array(|p| {
-                    n.fs_float |= p.string()? == FS_FLOAT;
+                    let m = p.string()?;
+                    n.fs_float |= m == FS_FLOAT;
+                    n.guest |= m.starts_with(GUEST);
+                    Some(())
+                })?,
+                b"focus" => p.array(|p| {
+                    n.focus.push(p.int()?);
                     Some(())
                 })?,
                 b"window_properties" => {

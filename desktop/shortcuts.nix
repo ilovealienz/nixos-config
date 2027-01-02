@@ -70,9 +70,10 @@ let
       (k [ "Super" "Tab" ] "Next tab in the group" "wraps around")
       (k [ "Super" "Shift" "G" ] "Group as they are" "stacks and groups kept inside their tab; again: stacked, then back")
       (k [ "Super" "Shift" "Drag" ] "Move the whole group" "drag any window of it; the rest follow when you drop it")
+      (k [ "Super" "Ctrl" "G" ] "Music and chats in one tab" "side by side in the music player's tab, from any tab; again: back out")
     ]; }
     { name = "Workspaces & monitors"; items = [
-      (k [ "Super" "1-9" ] "Go to workspace" "")
+      (k [ "Super" "1-9" ] "Go to workspace" "again: back to the last one")
       (k [ "Super" "Shift" "1-9" ] "Send window to workspace" "")
       (k [ "Super" "Shift" ",/." ] "Move workspace to left / right monitor" "")
     ]; }
